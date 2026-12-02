@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="280" viewBox="0 0 200 280">
+  <rect x="2" y="2" width="196" height="276" rx="14" fill="#173a2f" stroke="#8fe3b8" stroke-width="4"/>
+  <rect x="16" y="16" width="168" height="248" rx="8" fill="none" stroke="#3f9c74" stroke-width="2"/>
+  <circle cx="100" cy="140" r="50" fill="none" stroke="#8fe3b8" stroke-width="4"/>
+  <circle cx="100" cy="140" r="30" fill="none" stroke="#8fe3b8" stroke-width="4"/>
+  <circle cx="100" cy="140" r="10" fill="#8fe3b8"/>
+  <text x="100" y="236" font-family="sans-serif" font-size="20" fill="#8fe3b8" text-anchor="middle" letter-spacing="3">MISSION</text>
+</svg>

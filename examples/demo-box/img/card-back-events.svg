@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="280" viewBox="0 0 200 280">
+  <rect x="2" y="2" width="196" height="276" rx="14" fill="#2b2250" stroke="#c9b6ff" stroke-width="4"/>
+  <rect x="16" y="16" width="168" height="248" rx="8" fill="none" stroke="#7d6bd1" stroke-width="2" stroke-dasharray="6 6"/>
+  <circle cx="100" cy="140" r="44" fill="none" stroke="#c9b6ff" stroke-width="5"/>
+  <path d="M100 104 L110 132 L140 140 L110 148 L100 176 L90 148 L60 140 L90 132 Z" fill="#c9b6ff"/>
+  <text x="100" y="236" font-family="sans-serif" font-size="20" fill="#c9b6ff" text-anchor="middle" letter-spacing="3">EVENT</text>
+</svg>

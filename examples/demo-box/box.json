@@ -1,0 +1,493 @@
+{
+  "name": "Demo: Drift Sector",
+  "seats": [
+    {
+      "id": "amber",
+      "name": "Amber",
+      "color": "#f0a030"
+    },
+    {
+      "id": "teal",
+      "name": "Teal",
+      "color": "#2ec4b6"
+    },
+    {
+      "id": "violet",
+      "name": "Violet",
+      "color": "#9b6bff"
+    }
+  ],
+  "grid": {
+    "size": 70,
+    "orientation": "pointy"
+  },
+  "templates": {
+    "core": {
+      "kind": "tile",
+      "shape": "hex",
+      "size": 70,
+      "color": "#d9c36a",
+      "label": "Core"
+    },
+    "sysA": {
+      "kind": "tile",
+      "shape": "hex",
+      "size": 70,
+      "color": "#2a4a7a",
+      "label": "Blue system"
+    },
+    "sysB": {
+      "kind": "tile",
+      "shape": "hex",
+      "size": 70,
+      "color": "#3d6b4a",
+      "label": "Green system"
+    },
+    "sysC": {
+      "kind": "tile",
+      "shape": "hex",
+      "size": 70,
+      "color": "#6b3d3d",
+      "label": "Red system"
+    },
+    "nebula": {
+      "kind": "tile",
+      "shape": "hex",
+      "size": 70,
+      "image": "img/nebula.svg",
+      "label": "Nebula"
+    },
+    "ship": {
+      "kind": "token",
+      "shape": "circle",
+      "size": 36,
+      "image": "img/ship.svg",
+      "label": "Ship"
+    },
+    "outpost": {
+      "kind": "token",
+      "shape": "square",
+      "size": 30,
+      "label": "Outpost"
+    },
+    "score": {
+      "kind": "counter",
+      "label": "Score"
+    },
+    "energy": {
+      "kind": "counter",
+      "label": "Energy"
+    },
+    "round": {
+      "kind": "counter",
+      "label": "Round"
+    },
+    "d10": {
+      "kind": "die",
+      "faces": 10,
+      "size": 44,
+      "color": "#e8e8e8"
+    },
+    "d6": {
+      "kind": "die",
+      "faces": 6,
+      "size": 44,
+      "color": "#ffcc66"
+    }
+  },
+  "decks": {
+    "events": {
+      "name": "Events",
+      "back": "img/card-back-events.svg",
+      "w": 100,
+      "h": 140,
+      "cards": [
+        {
+          "name": "Solar Flare",
+          "text": "Every ship in a red system takes a hit.",
+          "color": "#4a2b2b",
+          "count": 2
+        },
+        {
+          "name": "Trade Winds",
+          "text": "Each player gains 2 energy.",
+          "color": "#2b3f4a",
+          "count": 2
+        },
+        {
+          "name": "Drift",
+          "text": "Move one ship to an adjacent system for free.",
+          "color": "#2f2b4a",
+          "count": 3
+        },
+        {
+          "name": "Quiet Night",
+          "text": "Nothing happens. Enjoy it.",
+          "color": "#333333",
+          "count": 2
+        },
+        {
+          "name": "Salvage",
+          "text": "Draw a mission card.",
+          "color": "#3a4a2b",
+          "count": 2
+        },
+        {
+          "name": "Ion Storm",
+          "text": "No ships may enter the nebula this round.",
+          "color": "#4a2b47",
+          "count": 1
+        }
+      ]
+    },
+    "missions": {
+      "name": "Missions",
+      "back": "img/card-back-missions.svg",
+      "w": 100,
+      "h": 140,
+      "cards": [
+        {
+          "name": "Hold the Core",
+          "text": "Have a ship in the core system. 2 points.",
+          "color": "#24443a"
+        },
+        {
+          "name": "Wide Reach",
+          "text": "Have outposts in 3 different systems. 1 point.",
+          "color": "#24443a"
+        },
+        {
+          "name": "Star Chart",
+          "text": "Have a ship in a nebula. 1 point.",
+          "color": "#24443a"
+        },
+        {
+          "name": "Stockpile",
+          "text": "Spend 6 energy. 1 point.",
+          "color": "#24443a"
+        },
+        {
+          "name": "Fleet Review",
+          "text": "Have 6 ships on the map. 2 points.",
+          "color": "#24443a"
+        },
+        {
+          "name": "Pioneer",
+          "text": "Have outposts in two red systems. 1 point.",
+          "color": "#24443a"
+        }
+      ]
+    }
+  },
+  "setup": [
+    {
+      "type": "piece",
+      "template": "sysA",
+      "q": -2,
+      "r": 0
+    },
+    {
+      "type": "piece",
+      "template": "nebula",
+      "q": -2,
+      "r": 1
+    },
+    {
+      "type": "piece",
+      "template": "sysC",
+      "q": -2,
+      "r": 2
+    },
+    {
+      "type": "piece",
+      "template": "sysB",
+      "q": -1,
+      "r": -1
+    },
+    {
+      "type": "piece",
+      "template": "sysA",
+      "q": -1,
+      "r": 0
+    },
+    {
+      "type": "piece",
+      "template": "nebula",
+      "q": -1,
+      "r": 1
+    },
+    {
+      "type": "piece",
+      "template": "sysC",
+      "q": -1,
+      "r": 2
+    },
+    {
+      "type": "piece",
+      "template": "sysB",
+      "q": 0,
+      "r": -2
+    },
+    {
+      "type": "piece",
+      "template": "sysA",
+      "q": 0,
+      "r": -1
+    },
+    {
+      "type": "piece",
+      "template": "core",
+      "q": 0,
+      "r": 0
+    },
+    {
+      "type": "piece",
+      "template": "nebula",
+      "q": 0,
+      "r": 1
+    },
+    {
+      "type": "piece",
+      "template": "sysC",
+      "q": 0,
+      "r": 2
+    },
+    {
+      "type": "piece",
+      "template": "sysB",
+      "q": 1,
+      "r": -2
+    },
+    {
+      "type": "piece",
+      "template": "sysA",
+      "q": 1,
+      "r": -1
+    },
+    {
+      "type": "piece",
+      "template": "nebula",
+      "q": 1,
+      "r": 0
+    },
+    {
+      "type": "piece",
+      "template": "sysC",
+      "q": 1,
+      "r": 1
+    },
+    {
+      "type": "piece",
+      "template": "sysB",
+      "q": 2,
+      "r": -2
+    },
+    {
+      "type": "piece",
+      "template": "sysA",
+      "q": 2,
+      "r": -1
+    },
+    {
+      "type": "piece",
+      "template": "nebula",
+      "q": 2,
+      "r": 0
+    },
+    {
+      "type": "zone",
+      "x": -720,
+      "y": -260,
+      "w": 420,
+      "h": 300,
+      "color": "#f0a030",
+      "owner": "amber",
+      "label": "Amber area"
+    },
+    {
+      "type": "bag",
+      "template": "ship",
+      "x": -860,
+      "y": -320,
+      "owner": "amber",
+      "label": "Amber ships",
+      "remaining": 12,
+      "color": "#f0a030"
+    },
+    {
+      "type": "bag",
+      "template": "outpost",
+      "x": -760,
+      "y": -320,
+      "owner": "amber",
+      "label": "Amber outposts",
+      "remaining": 6,
+      "color": "#f0a030"
+    },
+    {
+      "type": "piece",
+      "template": "score",
+      "x": -600,
+      "y": -330,
+      "owner": "amber",
+      "label": "Amber score"
+    },
+    {
+      "type": "piece",
+      "template": "energy",
+      "x": -600,
+      "y": -250,
+      "owner": "amber",
+      "label": "Amber energy",
+      "value": 3
+    },
+    {
+      "type": "zone",
+      "x": 720,
+      "y": -260,
+      "w": 420,
+      "h": 300,
+      "color": "#2ec4b6",
+      "owner": "teal",
+      "label": "Teal area"
+    },
+    {
+      "type": "bag",
+      "template": "ship",
+      "x": 580,
+      "y": -320,
+      "owner": "teal",
+      "label": "Teal ships",
+      "remaining": 12,
+      "color": "#2ec4b6"
+    },
+    {
+      "type": "bag",
+      "template": "outpost",
+      "x": 680,
+      "y": -320,
+      "owner": "teal",
+      "label": "Teal outposts",
+      "remaining": 6,
+      "color": "#2ec4b6"
+    },
+    {
+      "type": "piece",
+      "template": "score",
+      "x": 840,
+      "y": -330,
+      "owner": "teal",
+      "label": "Teal score"
+    },
+    {
+      "type": "piece",
+      "template": "energy",
+      "x": 840,
+      "y": -250,
+      "owner": "teal",
+      "label": "Teal energy",
+      "value": 3
+    },
+    {
+      "type": "zone",
+      "x": 0,
+      "y": 560,
+      "w": 420,
+      "h": 300,
+      "color": "#9b6bff",
+      "owner": "violet",
+      "label": "Violet area"
+    },
+    {
+      "type": "bag",
+      "template": "ship",
+      "x": -140,
+      "y": 500,
+      "owner": "violet",
+      "label": "Violet ships",
+      "remaining": 12,
+      "color": "#9b6bff"
+    },
+    {
+      "type": "bag",
+      "template": "outpost",
+      "x": -40,
+      "y": 500,
+      "owner": "violet",
+      "label": "Violet outposts",
+      "remaining": 6,
+      "color": "#9b6bff"
+    },
+    {
+      "type": "piece",
+      "template": "score",
+      "x": 120,
+      "y": 490,
+      "owner": "violet",
+      "label": "Violet score"
+    },
+    {
+      "type": "piece",
+      "template": "energy",
+      "x": 120,
+      "y": 570,
+      "owner": "violet",
+      "label": "Violet energy",
+      "value": 3
+    },
+    {
+      "type": "deck",
+      "deck": "events",
+      "x": -380,
+      "y": -560
+    },
+    {
+      "type": "deck",
+      "deck": "missions",
+      "x": 380,
+      "y": -560,
+      "faceUp": false
+    },
+    {
+      "type": "zone",
+      "x": 0,
+      "y": -560,
+      "w": 300,
+      "h": 180,
+      "color": "#556677",
+      "label": "Discard"
+    },
+    {
+      "type": "piece",
+      "template": "d10",
+      "x": 560,
+      "y": 200
+    },
+    {
+      "type": "piece",
+      "template": "d10",
+      "x": 620,
+      "y": 200
+    },
+    {
+      "type": "piece",
+      "template": "d10",
+      "x": 680,
+      "y": 200
+    },
+    {
+      "type": "piece",
+      "template": "d6",
+      "x": 560,
+      "y": 280
+    },
+    {
+      "type": "piece",
+      "template": "round",
+      "x": -560,
+      "y": 200,
+      "label": "Round",
+      "value": 1
+    }
+  ]
+}
