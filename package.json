@@ -14,7 +14,9 @@
     "start": "npm run start -w @tabletop/server",
     "test": "vitest run",
     "typecheck": "tsc -p packages/shared && tsc -p packages/server && tsc -p packages/client",
-    "e2e": "node e2e/smoke.mjs"
+    "e2e": "node e2e/smoke.mjs",
+    "build:pages": "npm run build:pages -w @tabletop/client",
+    "e2e:phone": "node e2e/phone.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",

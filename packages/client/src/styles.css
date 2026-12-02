@@ -123,3 +123,25 @@ kbd { font-family: inherit; font-size: 11px; color: var(--muted); }
   .side-panel { width: 100%; height: 40%; border-left: none; border-top: 1px solid var(--line); }
   .minimap { display: none; }
 }
+
+/* Touch & phone */
+.action-bar { position: absolute; left: 50%; bottom: 162px; transform: translateX(-50%); display: flex; gap: 6px; background: rgba(27, 31, 41, 0.95); border: 1px solid var(--line); border-radius: 12px; padding: 6px; max-width: calc(100% - 24px); overflow-x: auto; z-index: 5; }
+.action-bar button { white-space: nowrap; padding: 8px 12px; }
+.hand-cover { flex: 1; margin: 0 12px 10px; border-style: dashed; color: var(--muted); }
+.menu-toggle, .drawer-close { display: none; }
+.small-code { font-size: 16px; letter-spacing: 0.02em; }
+
+@media (max-width: 800px) {
+  .game { flex-direction: row; }
+  .side-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(320px, 88vw); height: auto; z-index: 55; transform: translateX(100%); transition: transform 0.2s; border-left: 1px solid var(--line); border-top: none; box-shadow: -8px 0 24px rgba(0,0,0,0.5); }
+  .side-panel.open { transform: none; }
+  .menu-toggle { display: block; position: absolute; left: 12px; top: 12px; width: 40px; height: 40px; padding: 0; font-size: 20px; z-index: 4; }
+  .drawer-close { display: block; align-self: flex-end; margin: 8px 8px 0; width: 36px; height: 36px; padding: 0; }
+  .zoom-controls button { width: 40px; height: 40px; }
+  .hand-tray { height: 120px; }
+  .action-bar { bottom: 130px; }
+  .toasts { bottom: 190px; width: calc(100% - 32px); }
+  .context-menu button { padding: 10px 12px; }
+  .seats li { padding: 6px; }
+  .small-btn { padding: 6px 10px; }
+}

@@ -7,6 +7,10 @@ import type {
   ServerMessage,
   TableView,
 } from '@tabletop/shared';
+import { LocalRoom, type LocalSave } from './local';
+
+/** Built for GitHub Pages / offline: no server, one device. */
+export const LOCAL_ONLY = import.meta.env.VITE_LOCAL === '1';
 
 export interface Ping {
   id: number;
@@ -23,6 +27,9 @@ export interface Toast {
 }
 
 export interface AppState {
+  mode: 'online' | 'local';
+  /** Local pass-and-play: hand is covered after switching seats until revealed. */
+  handCovered: boolean;
   status: 'idle' | 'connecting' | 'open' | 'closed';
   code: string | null;
   playerId: string | null;
@@ -59,6 +66,8 @@ let nextId = 1;
 /** Owns the WebSocket and the client's copy of the room. */
 export class Client {
   state: AppState = {
+    mode: 'online',
+    handCovered: false,
     status: 'idle',
     code: null,
     playerId: null,
@@ -75,6 +84,7 @@ export class Client {
   private nickname = '';
   private wantJoin: ClientMessage | null = null;
   private retry = 0;
+  private local: LocalRoom | null = null;
 
   subscribe = (l: Listener) => {
     this.listeners.add(l);
@@ -95,6 +105,80 @@ export class Client {
     return storageGet(NICK_KEY) ?? '';
   }
 
+  // ---------- local (no server) mode ----------
+
+  startLocal() {
+    this.ws?.close();
+    this.ws = null;
+    this.wantJoin = null;
+    const room = new LocalRoom();
+    this.local = room;
+    if (Object.keys(room.state.objects).length === 0) room.loadDemo();
+    this.set({ mode: 'local', status: 'open', code: 'LOCAL', token: null, playerId: 'local', handCovered: false });
+    this.syncLocal(false);
+  }
+
+  private syncLocal(persist = true) {
+    const room = this.local;
+    if (!room) return;
+    this.set({ view: room.view(), players: room.players(), seq: room.seq });
+    if (persist) {
+      const err = room.persist();
+      if (err) this.toast(err, 'error');
+    }
+  }
+
+  private handleLocal(msg: ClientMessage) {
+    const room = this.local!;
+    switch (msg.t) {
+      case 'action': {
+        const err = room.act(msg.action);
+        if (err) this.toast(err, 'error');
+        break;
+      }
+      case 'undo': {
+        const err = room.undo();
+        if (err) this.toast(err, 'error');
+        break;
+      }
+      case 'seat':
+        if (msg.seat !== room.seat) {
+          room.setSeat(msg.seat);
+          this.set({ handCovered: msg.seat !== null && (room.state.hands[msg.seat]?.length ?? 0) > 0 });
+        }
+        break;
+      case 'peek': {
+        const r = room.peek(msg.deckId, msg.n);
+        if (typeof r === 'string') this.toast(r, 'error');
+        else this.set({ peek: r });
+        break;
+      }
+      case 'ping': {
+        const color = this.seatColor(room.seat) ?? '#ffffff';
+        for (const l of this.pingListeners) l({ id: nextId++, x: msg.x, y: msg.y, color, nickname: room.nickname });
+        return;
+      }
+      case 'loadDemo':
+        room.loadDemo();
+        this.set({ handCovered: false });
+        break;
+      default:
+        return;
+    }
+    this.syncLocal();
+  }
+
+  revealHand() {
+    this.set({ handCovered: false });
+  }
+
+  resetLocal() {
+    if (!this.local) return;
+    this.local.clear();
+    this.local.loadDemo();
+    this.syncLocal();
+  }
+
   create(nickname: string) {
     this.nickname = nickname;
     storageSet(NICK_KEY, nickname);
@@ -109,6 +193,12 @@ export class Client {
   }
 
   leave() {
+    if (this.state.mode === 'local') {
+      if (LOCAL_ONLY) return;
+      this.local = null;
+      this.set({ mode: 'online', status: 'idle', code: null, view: null, players: [], playerId: null });
+      return;
+    }
     this.wantJoin = null;
     this.ws?.close();
     this.ws = null;
@@ -169,6 +259,7 @@ export class Client {
   }
 
   send(msg: ClientMessage) {
+    if (this.local && this.state.mode === 'local') return this.handleLocal(msg);
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
     else this.toast('Not connected — reconnecting…', 'error');
   }
@@ -197,6 +288,7 @@ export class Client {
     if (!p) return undefined;
     if (/^(https?:|data:|blob:)/.test(p)) return p;
     const clean = p.replace(/^\.?\//, '');
+    if (this.state.mode === 'local') return this.local?.assets[clean];
     return `/api/rooms/${this.state.code}/assets/${clean.split('/').map(encodeURIComponent).join('/')}`;
   }
 
@@ -206,6 +298,17 @@ export class Client {
   }
 
   async uploadBox(file: File) {
+    if (this.local && this.state.mode === 'local') {
+      try {
+        const warnings = await this.local.loadZip(file);
+        this.syncLocal();
+        this.toast('Box loaded');
+        for (const w of warnings) this.toast(w, 'error');
+      } catch (e) {
+        this.toast((e as Error).message, 'error');
+      }
+      return;
+    }
     const res = await fetch(`/api/rooms/${this.state.code}/box?token=${encodeURIComponent(this.state.token ?? '')}`, {
       method: 'POST',
       body: file,
@@ -221,6 +324,16 @@ export class Client {
   }
 
   async loadSave(file: File) {
+    if (this.local && this.state.mode === 'local') {
+      try {
+        this.local.loadSave(JSON.parse(await file.text()) as LocalSave);
+        this.syncLocal();
+        this.toast('Save restored');
+      } catch (e) {
+        this.toast((e as Error).message, 'error');
+      }
+      return;
+    }
     const res = await fetch(`/api/rooms/${this.state.code}/load?token=${encodeURIComponent(this.state.token ?? '')}`, {
       method: 'POST',
       body: file,
@@ -230,8 +343,20 @@ export class Client {
     else this.toast('Save restored');
   }
 
-  saveUrl() {
-    return `/api/rooms/${this.state.code}/save?token=${encodeURIComponent(this.state.token ?? '')}`;
+  downloadSave() {
+    if (this.local && this.state.mode === 'local') {
+      const blob = new Blob([JSON.stringify(this.local.toSave())], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `tabletop-${Date.now()}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = `/api/rooms/${this.state.code}/save?token=${encodeURIComponent(this.state.token ?? '')}`;
+    a.download = '';
+    a.click();
   }
 }
 

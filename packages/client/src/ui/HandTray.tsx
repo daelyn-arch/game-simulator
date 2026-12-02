@@ -14,8 +14,11 @@ interface Props {
 
 export const HandTray = forwardRef<HTMLDivElement, Props>(function HandTray({ view, onPreviewCard, viewCenter }, ref) {
   const seat = useClient((s) => s.players.find((p) => p.id === s.playerId)?.seat ?? null);
+  const covered = useClient((s) => s.handCovered);
+  const seatName = view.seats.find((x) => x.id === seat)?.name;
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const color = client.seatColor(seat);
+  const cardWidth = window.matchMedia('(max-width: 800px)').matches ? 62 : 90;
 
   const menuFor = (cardId: string): MenuItem[] => {
     const decks = Object.values(view.objects).filter((o) => o.kind === 'deck');
@@ -42,9 +45,14 @@ export const HandTray = forwardRef<HTMLDivElement, Props>(function HandTray({ vi
           <span className="muted">Take a seat to hold cards</span>
         )}
       </div>
+      {covered ? (
+        <button className="hand-cover" data-testid="reveal-hand" onClick={() => client.revealHand()}>
+          Hand hidden — pass the device to {seatName}, then tap to show their {view.hand.length} card{view.hand.length === 1 ? '' : 's'}
+        </button>
+      ) : (
       <div className="hand-cards">
         {view.hand.length === 0 && seat ? (
-          <div className="muted hand-empty">Drag cards here, or double-click a deck to draw.</div>
+          <div className="muted hand-empty">Drag cards here, or double-tap a deck to draw.</div>
         ) : null}
         {view.hand.map((id) => (
           <div
@@ -56,17 +64,18 @@ export const HandTray = forwardRef<HTMLDivElement, Props>(function HandTray({ vi
               e.dataTransfer.setData('application/x-tabletop-card', id);
               e.dataTransfer.effectAllowed = 'move';
             }}
-            onDoubleClick={() => onPreviewCard(id)}
+            onClick={(e) => setMenu({ x: e.clientX, y: e.clientY - 10, items: menuFor(id) })}
             onContextMenu={(e) => {
               e.preventDefault();
               setMenu({ x: e.clientX, y: e.clientY, items: menuFor(id) });
             }}
-            title="Drag onto the table to play (hold Alt for face down). Right-click for more."
+            title="Tap for options, or drag onto the table to play (hold Alt for face down)."
           >
-            <CardFace def={view.cards[id]} width={90} />
+            <CardFace def={view.cards[id]} width={cardWidth} />
           </div>
         ))}
       </div>
+      )}
       {menu ? <ContextMenu {...menu} onClose={() => setMenu(null)} /> : null}
     </div>
   );

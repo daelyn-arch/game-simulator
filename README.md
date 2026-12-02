@@ -26,6 +26,27 @@ npm run build && npm start
 
 To play across the internet, run it on a machine your friends can reach, for example a small VPS behind HTTPS. Rooms autosave to `data/` and reload when someone rejoins with the code.
 
+## Try it on any device (GitHub Pages)
+
+Every push to `main` publishes a server-less version to GitHub Pages: https://daelyn-arch.github.io/game-simulator/
+
+It runs entirely in the browser on one device:
+- **Pass-and-play.** Switch seats from the ☰ panel. A player's hand stays hidden until they tap to reveal it.
+- **Saves itself.** The table is kept in the browser, and you can still import boxes (.zip) and download saves.
+- **Touch controls:**
+  - drag with one finger, pinch to zoom
+  - long-press a piece for its options
+  - double-tap a deck to draw or a die to roll
+  - tap a hand card to play it
+
+You can also run the local mode from the normal app with `?local=1`, or with the **Try it on this device** button in the lobby.
+
+```bash
+BASE_PATH=/game-simulator/ npm run build:pages && npm run e2e:phone
+```
+
+That command builds the Pages version and tests it on an emulated phone.
+
 ## Features
 
 - **Private rooms**: 6-character codes and invite links. Reconnecting puts you back in your seat.

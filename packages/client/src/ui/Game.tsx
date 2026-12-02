@@ -8,6 +8,7 @@ import { ContextMenu } from './ContextMenu';
 import { Tooltip } from './Tooltip';
 import { Minimap } from './Minimap';
 import { PeekModal, PreviewModal } from './Modals';
+import { ActionBar } from './ActionBar';
 
 export function Game() {
   const view = useClient((s) => s.view)!;
@@ -20,6 +21,7 @@ export function Game() {
   const [preview, setPreview] = useState<string | null>(null);
   const [cameraTick, setCameraTick] = useState(0);
   const [selection, setSelection] = useState<string[]>([]);
+  const [panelOpen, setPanelOpen] = useState(false);
   const boxName = view.boxName;
 
   // Create the canvas renderer once.
@@ -139,7 +141,18 @@ export function Game() {
           <button title="Zoom out" onClick={() => rendererRef.current?.zoomBy(0.8)}>−</button>
           <button title="Fit everything (0)" onClick={() => rendererRef.current?.fit()}>⤢</button>
         </div>
-        {selection.length > 1 ? <div className="selection-pill">{selection.length} selected · right-click for options</div> : null}
+        <button className="menu-toggle" aria-label="Open panel" onClick={() => setPanelOpen(true)}>
+          ☰
+        </button>
+        {selection.length > 1 ? <div className="selection-pill">{selection.length} selected</div> : null}
+        {!menu ? (
+          <ActionBar
+            view={view}
+            selection={selection}
+            onPreview={setPreview}
+            onMore={(items, x, y) => setMenu({ x, y, items })}
+          />
+        ) : null}
         {Object.keys(view.objects).length === 0 ? (
           <div className="empty-table">
             <p>The table is empty.</p>
@@ -160,7 +173,7 @@ export function Game() {
           }}
         />
       </div>
-      <SidePanel view={view} onFit={() => rendererRef.current?.fit()} />
+      <SidePanel view={view} onFit={() => rendererRef.current?.fit()} open={panelOpen} onClose={() => setPanelOpen(false)} />
       {hover && !menu ? <Tooltip view={view} hover={hover} /> : null}
       {menu ? <ContextMenu {...menu} onClose={() => setMenu(null)} /> : null}
       {preview ? <PreviewModal view={view} target={preview} onClose={() => setPreview(null)} /> : null}

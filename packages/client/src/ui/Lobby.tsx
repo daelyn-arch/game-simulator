@@ -51,6 +51,10 @@ export function Lobby() {
             Create a new room
           </button>
         </div>
+        <div className="or">or</div>
+        <button data-testid="local" onClick={() => client.startLocal()}>
+          Try it on this device (no server, pass-and-play)
+        </button>
         {busy ? <p className="muted">Connecting…</p> : null}
       </div>
     </div>

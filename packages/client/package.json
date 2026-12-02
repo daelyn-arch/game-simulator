@@ -6,10 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:pages": "VITE_LOCAL=1 vite build --outDir dist-pages"
   },
   "dependencies": {
     "@tabletop/shared": "*",
+    "fflate": "^0.8.3",
     "pixi.js": "8.5.2",
     "react": "18.3.1",
     "react-dom": "18.3.1"

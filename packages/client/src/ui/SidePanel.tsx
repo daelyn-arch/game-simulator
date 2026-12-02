@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { TableView } from '@tabletop/shared';
-import { client, useClient } from '../net/store';
+import { client, LOCAL_ONLY, useClient } from '../net/store';
 
-export function SidePanel({ view, onFit }: { view: TableView; onFit: () => void }) {
+export function SidePanel({ view, onFit, open, onClose }: { view: TableView; onFit: () => void; open: boolean; onClose: () => void }) {
+  const local = useClient((s) => s.mode === 'local');
   const code = useClient((s) => s.code);
   const status = useClient((s) => s.status);
   const players = useClient((s) => s.players);
@@ -22,7 +23,21 @@ export function SidePanel({ view, onFit }: { view: TableView; onFit: () => void 
   const spectators = players.filter((p) => !p.seat && p.connected);
 
   return (
-    <aside className="side-panel">
+    <aside className={`side-panel${open ? ' open' : ''}`}>
+      <button className="drawer-close" onClick={onClose} aria-label="Close panel">
+        ✕
+      </button>
+      {local ? (
+        <section>
+          <div className="room-row">
+            <div>
+              <div className="room-code small-code">On this device</div>
+              <div className="muted small">Pass-and-play. Switch seats to take each player's turn.</div>
+            </div>
+          </div>
+          {view.boxName ? <div className="muted small">Box: {view.boxName}</div> : null}
+        </section>
+      ) : (
       <section>
         <div className="room-row">
           <div>
@@ -43,6 +58,7 @@ export function SidePanel({ view, onFit }: { view: TableView; onFit: () => void 
         {status !== 'open' ? <div className="warn small">Reconnecting…</div> : null}
         {view.boxName ? <div className="muted small">Box: {view.boxName}</div> : null}
       </section>
+      )}
 
       {view.seats.length ? (
         <section>
@@ -58,8 +74,8 @@ export function SidePanel({ view, onFit }: { view: TableView; onFit: () => void 
                   <span className="seat-player">
                     {p ? (
                       <>
-                        {p.nickname}
-                        {p.host ? ' ★' : ''}
+                        {local ? 'you' : p.nickname}
+                        {p.host && !local ? ' ★' : ''}
                         {!p.connected ? <span className="muted"> (away)</span> : null}
                       </>
                     ) : (
@@ -67,13 +83,15 @@ export function SidePanel({ view, onFit }: { view: TableView; onFit: () => void 
                     )}
                   </span>
                   <span className="muted small" title="Cards in hand">🂠 {view.handCounts[s.id] ?? 0}</span>
-                  {mine ? (
+                  {mine && local ? (
+                    <span className="small muted">playing</span>
+                  ) : mine ? (
                     <button className="small-btn" onClick={() => client.send({ t: 'seat', seat: null })}>
                       Leave
                     </button>
                   ) : !p || !p.connected ? (
                     <button className="small-btn" data-testid={`sit-${s.id}`} onClick={() => client.send({ t: 'seat', seat: s.id })}>
-                      Sit
+                      {local ? 'Play as' : 'Sit'}
                     </button>
                   ) : null}
                 </li>
@@ -89,7 +107,10 @@ export function SidePanel({ view, onFit }: { view: TableView; onFit: () => void 
       <section className="buttons">
         {me?.host ? (
           <>
-            <button data-testid="load-demo" onClick={() => client.send({ t: 'loadDemo' })}>
+            <button
+              data-testid="load-demo"
+              onClick={() => (!Object.keys(view.objects).length || confirm('Replace the current table with the demo box?')) && client.send({ t: 'loadDemo' })}
+            >
               Load demo box
             </button>
             <button onClick={() => boxInput.current?.click()}>Import box (.zip)…</button>
@@ -118,9 +139,7 @@ export function SidePanel({ view, onFit }: { view: TableView; onFit: () => void 
             />
           </>
         ) : null}
-        <a className="button" href={client.saveUrl()} download>
-          Download save
-        </a>
+        <button onClick={() => client.downloadSave()}>Download save</button>
         <button onClick={() => client.send({ t: 'undo' })} title="Ctrl+Z">
           Undo
         </button>
@@ -128,7 +147,10 @@ export function SidePanel({ view, onFit }: { view: TableView; onFit: () => void 
           Fit view
         </button>
         <button onClick={() => setShowHelp((v) => !v)}>{showHelp ? 'Hide controls' : 'Controls'}</button>
-        <button onClick={() => client.leave()}>Leave room</button>
+        {local ? (
+          <button onClick={() => confirm('Clear the table and start the demo again?') && client.resetLocal()}>Reset table</button>
+        ) : null}
+        {!LOCAL_ONLY ? <button onClick={() => client.leave()}>{local ? 'Exit' : 'Leave room'}</button> : null}
       </section>
 
       {showHelp ? (

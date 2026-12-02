@@ -60,6 +60,10 @@ export class TableRenderer {
   private fitted = false;
   private destroyed = false;
   private ready = false;
+  /** Active touch/pen/mouse pointers on the canvas, for pinch zoom. */
+  private pointers = new Map<number, { x: number; y: number }>();
+  private pinch: { dist: number; scale: number; world: { x: number; y: number } } | null = null;
+  private longPress: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private cb: RendererCallbacks) {}
 
@@ -78,6 +82,7 @@ export class TableRenderer {
     host.appendChild(this.app.canvas);
     this.app.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     this.app.canvas.addEventListener('wheel', this.onWheel, { passive: false });
+    this.app.canvas.addEventListener('pointerdown', this.trackDown);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
     window.addEventListener('pointercancel', this.onPointerUp);
@@ -100,6 +105,7 @@ export class TableRenderer {
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
     window.removeEventListener('pointercancel', this.onPointerUp);
+    this.cancelLongPress();
     if (this.ready) this.app.destroy(true, { children: true });
   }
 
@@ -230,6 +236,7 @@ export class TableRenderer {
         node.cursor = 'pointer';
         node.on('pointerdown', (e) => this.onObjectDown(id, e));
         node.on('pointerover', (e) => {
+          if (e.pointerType === 'touch') return;
           this.hoverId = id;
           this.cb.onHover(id, e.clientX, e.clientY);
         });
@@ -400,6 +407,19 @@ export class TableRenderer {
       return;
     }
 
+    // Touch: long-press opens the options menu (there is no right-click).
+    if (e.pointerType === 'touch') {
+      this.cancelLongPress();
+      const { clientX, clientY } = e;
+      this.longPress = setTimeout(() => {
+        this.longPress = null;
+        if (this.pinch || (this.drag && this.drag.moved)) return;
+        this.drag = null;
+        if (!this.selection.has(id)) this.setSelection([id]);
+        this.cb.onContextMenu([...this.selection], clientX, clientY);
+      }, 450);
+    }
+
     // Double click.
     const now = performance.now();
     const isDouble = this.lastTap.id === id && now - this.lastTap.time < 320;
@@ -460,14 +480,57 @@ export class TableRenderer {
     }
   }
 
+  private cancelLongPress() {
+    if (this.longPress) clearTimeout(this.longPress);
+    this.longPress = null;
+  }
+
+  private pinchGeometry() {
+    const [a, b] = [...this.pointers.values()];
+    const r = this.app.canvas.getBoundingClientRect();
+    return {
+      dist: Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)),
+      mid: { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top },
+    };
+  }
+
+  private trackDown = (e: PointerEvent) => {
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.pointers.size !== 2) return;
+    // Second finger: abandon any drag and start pinch-zooming.
+    this.cancelLongPress();
+    const d = this.drag;
+    if (d?.kind === 'objects' && d.origins) {
+      for (const [id, p] of d.origins) this.nodes.get(id)?.node.position.set(p.x, p.y);
+      this.drawSelection();
+    }
+    this.drag = null;
+    this.ghostG.clear();
+    this.marqueeG.clear();
+    const g = this.pinchGeometry();
+    this.pinch = { dist: g.dist, scale: this.world.scale.x, world: this.screenToWorld(g.mid.x, g.mid.y) };
+  };
+
   private onPointerMove = (e: PointerEvent) => {
     this.lastPointer = { x: e.clientX, y: e.clientY };
+    if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.pinch && this.pointers.size >= 2) {
+      const g = this.pinchGeometry();
+      const s = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (this.pinch.scale * g.dist) / this.pinch.dist));
+      this.world.scale.set(s);
+      this.world.position.set(g.mid.x - this.pinch.world.x * s, g.mid.y - this.pinch.world.y * s);
+      this.drawSelection();
+      this.cb.onCamera();
+      return;
+    }
     const d = this.drag;
     if (!d || e.pointerId !== d.pointerId) return;
     const dx = e.clientX - d.startClient.x;
     const dy = e.clientY - d.startClient.y;
-    if (!d.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    const threshold = e.pointerType === 'touch' ? DRAG_THRESHOLD * 2.5 : DRAG_THRESHOLD;
+    if (!d.moved && Math.hypot(dx, dy) < threshold) return;
     d.moved = true;
+    this.cancelLongPress();
     const world = this.clientToWorld(e.clientX, e.clientY);
     switch (d.kind) {
       case 'pan':
@@ -542,6 +605,13 @@ export class TableRenderer {
   }
 
   private onPointerUp = (e: PointerEvent) => {
+    this.pointers.delete(e.pointerId);
+    this.cancelLongPress();
+    if (this.pinch) {
+      if (this.pointers.size < 2) this.pinch = null;
+      this.drag = null;
+      return;
+    }
     const d = this.drag;
     if (!d || e.pointerId !== d.pointerId) return;
     this.drag = null;
