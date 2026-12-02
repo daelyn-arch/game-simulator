@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { TableView } from '@tabletop/shared';
 import { client, LOCAL_ONLY, useClient } from '../net/store';
+import { BoxBuilder } from './BoxBuilder';
 
 export function SidePanel({ view, onFit, open, onClose }: { view: TableView; onFit: () => void; open: boolean; onClose: () => void }) {
   const local = useClient((s) => s.mode === 'local');
@@ -12,6 +13,7 @@ export function SidePanel({ view, onFit, open, onClose }: { view: TableView; onF
   const saveInput = useRef<HTMLInputElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const [showHelp, setShowHelp] = useState(false);
+  const [builder, setBuilder] = useState(false);
 
   useEffect(() => {
     const el = logRef.current;
@@ -113,6 +115,9 @@ export function SidePanel({ view, onFit, open, onClose }: { view: TableView; onF
             >
               Load demo box
             </button>
+            <button data-testid="open-builder" className="primary" onClick={() => setBuilder(true)}>
+              Box Builder…
+            </button>
             <button onClick={() => boxInput.current?.click()}>Import box (.zip)…</button>
             <button onClick={() => saveInput.current?.click()}>Load saved game…</button>
             <input
@@ -177,6 +182,7 @@ export function SidePanel({ view, onFit, open, onClose }: { view: TableView; onF
           ))}
         </div>
       </section>
+      {builder ? <BoxBuilder onClose={() => setBuilder(false)} onLoaded={onClose} /> : null}
     </aside>
   );
 }

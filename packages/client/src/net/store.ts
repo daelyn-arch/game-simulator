@@ -8,6 +8,24 @@ import type {
   TableView,
 } from '@tabletop/shared';
 import { LocalRoom, type LocalSave } from './local';
+import { strToU8, zipSync } from 'fflate';
+import type { BuiltBox } from '@tabletop/shared';
+
+/** Zip a built box (box.json + generated art) so it can be uploaded or shared. */
+export function zipBox(box: BuiltBox): Uint8Array {
+  const entries: Record<string, Uint8Array> = { 'box.json': strToU8(JSON.stringify(box.manifest, null, 2)) };
+  for (const [p, svg] of Object.entries(box.files)) entries[p] = strToU8(svg);
+  return zipSync(entries);
+}
+
+/** Offer a file to the user as a download. */
+export function downloadBlob(data: BlobPart, filename: string, type: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data], { type }));
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
 
 /** Built for GitHub Pages / offline: no server, one device. */
 export const LOCAL_ONLY = import.meta.env.VITE_LOCAL === '1';
@@ -321,6 +339,19 @@ export class Client {
     }
     this.toast(`Loaded "${body.name}"`);
     if (body.missing?.length) this.toast(`Missing images: ${body.missing.slice(0, 5).join(', ')}`, 'error');
+  }
+
+  /** Load a box from the Box Builder (local table, or upload to the room). */
+  async loadBuilt(box: BuiltBox) {
+    if (this.local && this.state.mode === 'local') {
+      const warnings = this.local.loadBuilt(box.manifest, box.files);
+      this.set({ handCovered: false });
+      this.syncLocal();
+      this.toast(`Loaded "${box.manifest.name}"`);
+      for (const w of warnings) this.toast(w, 'error');
+      return;
+    }
+    await this.uploadBox(new File([zipBox(box)], 'box.zip', { type: 'application/zip' }));
   }
 
   async loadSave(file: File) {

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { hexToPixel } from './geometry';
 import { emptyState, instantiate } from './reducer';
-import type { BagObj, CardDef, DeckObj, GridSpec, ObjectTemplate, TableState, ZoneObj } from './types';
+import type { BagObj, CardDef, CardObj, DeckObj, GridSpec, ObjectTemplate, TableState, ZoneObj } from './types';
 
 // ---------- Schema ----------
 
@@ -77,7 +77,19 @@ const pos = {
 
 const setupSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('piece'), template: id, ...pos, ...common, count: z.number().int().positive().optional(), value: z.number().int().optional() }),
-  z.object({ type: z.literal('deck'), deck: id, ...pos, faceUp: z.boolean().optional(), shuffled: z.boolean().optional(), label: z.string().optional(), locked: z.boolean().optional() }),
+  z.object({
+    type: z.literal('deck'),
+    deck: id,
+    ...pos,
+    faceUp: z.boolean().optional(),
+    shuffled: z.boolean().optional(),
+    label: z.string().optional(),
+    locked: z.boolean().optional(),
+    /** Lay the cards out individually in rows instead of stacking them (e.g. role cards, objectives). */
+    spread: z.boolean().optional(),
+    /** Cards per row when spread (default 8). */
+    perRow: z.number().int().positive().optional(),
+  }),
   z.object({
     type: z.literal('bag'),
     template: id,
@@ -198,6 +210,29 @@ export function buildState(m: Manifest, newId: () => string, rng: () => number):
             [ids[i], ids[j]] = [ids[j], ids[i]];
           }
         }
+        const w = d.w ?? 100;
+        const h = d.h ?? 140;
+        if (s.spread) {
+          const perRow = s.perRow ?? 8;
+          ids.forEach((cid, i) => {
+            const card: CardObj = {
+              id: newId(),
+              kind: 'card',
+              cardId: cid,
+              faceUp: s.faceUp ?? true,
+              back: d.back ?? '',
+              w,
+              h,
+              x: x + (i % perRow) * (w + 12),
+              y: y + Math.floor(i / perRow) * (h + 12),
+              z: state.nextZ++,
+              rotation: 0,
+              locked: s.locked ?? false,
+            };
+            state.objects[card.id] = card;
+          });
+          break;
+        }
         const deck: DeckObj = {
           id: newId(),
           kind: 'deck',
@@ -205,8 +240,8 @@ export function buildState(m: Manifest, newId: () => string, rng: () => number):
           cards: ids,
           back: d.back ?? '',
           faceUp: s.faceUp ?? false,
-          w: d.w ?? 100,
-          h: d.h ?? 140,
+          w,
+          h,
           x,
           y,
           z,

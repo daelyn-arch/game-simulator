@@ -180,6 +180,17 @@ export class LocalRoom {
     return warnings;
   }
 
+  /** Load a box made by the Box Builder (generated SVG files). */
+  loadBuilt(m: Manifest, files: Record<string, string>): string[] {
+    const assets: Record<string, string> = {};
+    for (const [p, svg] of Object.entries(files)) assets[p] = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    this.isDemo = false;
+    this.loadManifest(m, assets);
+    return store(ASSETS_KEY, JSON.stringify(assets))
+      ? []
+      : ['The generated art is too big to keep in the browser — use Download save before closing the page.'];
+  }
+
   toSave(): LocalSave {
     return { format: 'tabletop-save', version: 1, savedAt: new Date().toISOString(), state: this.state, assets: this.assets };
   }

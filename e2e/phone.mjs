@@ -139,6 +139,31 @@ try {
   console.log('✓ table is kept after reloading the page');
   await page.waitForTimeout(400);
   await snap(page, 'phone-4-reloaded');
+
+  // Box Builder: fill every sheet with the examples and build a 6-player table.
+  page.on('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Open panel' }).tap();
+  await page.getByTestId('open-builder').tap();
+  await page.getByRole('button', { name: 'Fill all with examples' }).tap();
+  await snap(page, 'phone-5-builder');
+  await page.getByTestId('build-load').tap();
+  const built = await until(page, (s) => s.view.boxName === 'Example', 'built box loaded');
+  const kinds = (k) => Object.values(built.view.objects).filter((o) => o.kind === k).length;
+  assert.equal(built.view.seats.length, 6);
+  assert.equal(kinds('zone'), 6);
+  assert.equal(kinds('bag'), 31);
+  await page.waitForTimeout(600);
+  await page.evaluate(() => window.__tabletop.renderer.fit());
+  await page.waitForTimeout(200);
+  await snap(page, 'phone-6-built');
+  console.log('✓ Box Builder builds a 6-player table from the example sheets');
+
+  // Pull a unit out of a player's supply bag by dragging.
+  const bag = Object.values(built.view.objects).find((o) => o.kind === 'bag' && o.owner === 'red');
+  const bp = await toClient(page, bag.x, bag.y);
+  await touchDrag(bp, { x: bp.x + 60, y: bp.y + 40 });
+  await until(page, (s) => Object.values(s.view.objects).some((o) => o.kind === 'token' && o.owner === 'red'), 'unit taken from bag');
+  console.log('✓ dragging from a supply bag places a unit in the player colour');
 } catch (e) {
   failed = true;
   console.error('✗', e);

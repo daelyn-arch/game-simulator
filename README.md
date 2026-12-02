@@ -2,6 +2,8 @@
 
 A browser-based virtual tabletop for playing board games with friends. Everyone joins a private room with a code. You move pieces, draw and play cards, roll dice and track counters on a shared 2D table, and all changes appear for everyone live. The table has no rules engine, so it works like a real tabletop: the players decide what is legal.
 
+Build your own game's table from a spreadsheet with the **Box Builder**, which generates placeholder art and defaults to 6 players. See [docs/box-builder.md](docs/box-builder.md).
+
 Games come as **game boxes**: a `box.json` plus images, zipped. See [docs/game-box-format.md](docs/game-box-format.md) for the format. The repo includes an original demo box in [examples/demo-box](examples/demo-box).
 
 ## Running it
