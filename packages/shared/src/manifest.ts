@@ -10,6 +10,8 @@ const image = z.string().min(1);
 const id = z.string().regex(/^[A-Za-z0-9_.-]+$/, 'ids may contain letters, digits, _ . -');
 
 const common = {
+  /** Seat id whose player board this goes on (instead of the map). */
+  board: z.string().optional(),
   label: z.string().optional(),
   owner: z.string().optional(),
   rotation: z.number().optional(),
@@ -57,6 +59,8 @@ const cardSchema = z.object({
   front: image.optional(),
   color: color.optional(),
   count: z.number().int().positive().max(200).optional(),
+  /** Turn-order number shown in the turn-order strip. */
+  order: z.number().optional(),
 });
 
 const deckSchema = z.object({
@@ -89,6 +93,8 @@ const setupSchema = z.discriminatedUnion('type', [
     spread: z.boolean().optional(),
     /** Cards per row when spread (default 8). */
     perRow: z.number().int().positive().optional(),
+    /** Spread cards can be taken: they move beside the taker's home system. */
+    roles: z.boolean().optional(),
   }),
   z.object({
     type: z.literal('bag'),
@@ -114,7 +120,10 @@ const setupSchema = z.discriminatedUnion('type', [
 export const manifestSchema = z
   .object({
     name: z.string().min(1),
-    seats: z.array(z.object({ id, name: z.string(), color })).min(1).max(12),
+    seats: z
+      .array(z.object({ id, name: z.string(), color, home: z.object({ q: z.number().int(), r: z.number().int() }).optional() }))
+      .min(1)
+      .max(12),
     grid: z
       .object({
         size: z.number().positive(),
@@ -138,6 +147,8 @@ export const manifestSchema = z
         ctx.addIssue({ code: 'custom', path, message: `unknown deck "${s.deck}"` });
       if ('owner' in s && s.owner && !seatIds.has(s.owner))
         ctx.addIssue({ code: 'custom', path, message: `unknown owner seat "${s.owner}"` });
+      if ('board' in s && s.board && !seatIds.has(s.board))
+        ctx.addIssue({ code: 'custom', path, message: `unknown board seat "${s.board}"` });
       const hasXY = s.x !== undefined && s.y !== undefined;
       const hasQR = s.q !== undefined && s.r !== undefined;
       if (!hasXY && !hasQR) ctx.addIssue({ code: 'custom', path, message: 'needs x/y or q/r' });
@@ -184,6 +195,8 @@ export function buildState(m: Manifest, newId: () => string, rng: () => number):
         if (s.owner !== undefined) o.owner = s.owner;
         if (s.rotation !== undefined) o.rotation = s.rotation;
         if (s.locked !== undefined) o.locked = s.locked;
+        if (s.board) o.board = s.board;
+        o.template = s.template;
         if (s.count !== undefined && o.kind === 'token') o.count = s.count;
         if (s.value !== undefined && (o.kind === 'counter' || o.kind === 'die')) o.value = s.value;
         state.objects[o.id] = o;
@@ -200,6 +213,7 @@ export function buildState(m: Manifest, newId: () => string, rng: () => number):
             if (c.text !== undefined) def.text = c.text;
             if (c.front !== undefined) def.front = c.front;
             if (c.color !== undefined) def.color = c.color;
+            if (c.order !== undefined) def.order = c.order;
             state.cards[cid] = def;
             ids.push(cid);
           }
@@ -229,6 +243,7 @@ export function buildState(m: Manifest, newId: () => string, rng: () => number):
               rotation: 0,
               locked: s.locked ?? false,
             };
+            if (s.roles) card.origin = { x: card.x, y: card.y };
             state.objects[card.id] = card;
           });
           break;
@@ -268,6 +283,7 @@ export function buildState(m: Manifest, newId: () => string, rng: () => number):
         if (s.image) bag.image = s.image;
         if (s.label) bag.label = s.label;
         if (s.owner) bag.owner = s.owner;
+        if (s.board) bag.board = s.board;
         state.objects[bag.id] = bag;
         break;
       }
@@ -288,6 +304,7 @@ export function buildState(m: Manifest, newId: () => string, rng: () => number):
         if (s.image) zone.image = s.image;
         if (s.label) zone.label = s.label;
         if (s.owner) zone.owner = s.owner;
+        if (s.board) zone.board = s.board;
         state.objects[zone.id] = zone;
         break;
       }

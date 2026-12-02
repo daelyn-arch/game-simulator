@@ -18,21 +18,25 @@ describe('buildBox', () => {
     expect(m.seats).toHaveLength(6);
     const state = buildState(m, (() => { let n = 0; return () => `i${++n}`; })(), Math.random);
     const objs = Object.values(state.objects);
-    // 5 player pieces x 6 seats + 1 shared bag
-    expect(objs.filter((o) => o.kind === 'bag')).toHaveLength(31);
-    expect(objs.filter((o) => o.kind === 'zone')).toHaveLength(6);
-    expect(objs.filter((o) => o.kind === 'tile')).toHaveLength(7);
-    // Orders is spread face up: 3 individual cards.
-    expect(objs.filter((o) => o.kind === 'card' && o.faceUp)).toHaveLength(3);
+    // 5 player pieces x 6 seats on player boards + 1 shared bag on the map
+    const bags = objs.filter((o) => o.kind === 'bag');
+    expect(bags).toHaveLength(31);
+    expect(bags.filter((o) => o.board)).toHaveLength(30);
+    const zones = objs.filter((o) => o.kind === 'zone');
+    expect(zones).toHaveLength(6);
+    expect(new Set(zones.map((z) => z.board))).toEqual(new Set(m.seats.map((s) => s.id)));
+    // Only the map, decks, role cards, shared supply and dice are on the main table.
+    expect(objs.filter((o) => !o.board && o.kind === 'counter')).toHaveLength(1);
+    expect(objs.filter((o) => o.kind === 'tile')).toHaveLength(19);
+    // Orders are role cards: 6 face-up cards that remember where they came from.
+    const roles = objs.filter((o) => o.kind === 'card') as { faceUp: boolean; origin?: unknown }[];
+    expect(roles).toHaveLength(6);
+    expect(roles.every((c) => c.faceUp && c.origin)).toBe(true);
     expect(objs.filter((o) => o.kind === 'deck')).toHaveLength(2);
     expect(objs.filter((o) => o.kind === 'die')).toHaveLength(10);
+    expect(m.seats.every((s) => s.home)).toBe(true);
     // Every generated image referenced exists.
     for (const t of Object.values(m.templates)) if ('image' in t && t.image) expect(r.box.files[t.image]).toBeDefined();
-    // Player areas don't overlap each other.
-    const zones = objs.filter((o) => o.kind === 'zone') as { x: number; y: number; w: number; h: number }[];
-    for (const a of zones)
-      for (const b of zones)
-        if (a !== b) expect(Math.abs(a.x - b.x) >= a.w || Math.abs(a.y - b.y) >= a.h).toBe(true);
   });
 
   it('uses 6 default seats and spirals tiles when there is no map', () => {

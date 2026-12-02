@@ -90,6 +90,7 @@ try {
   await page.waitForTimeout(650);
   await touch('touchEnd', []);
   await page.locator('.context-menu').waitFor();
+  await page.waitForTimeout(450);
   await snap(page, 'phone-2-menu');
   await page.getByRole('menuitem', { name: /Draw 1 to hand/ }).tap();
   await until(page, (s) => s.view.hand.length === 1, 'drew a card');
@@ -158,12 +159,63 @@ try {
   await snap(page, 'phone-6-built');
   console.log('✓ Box Builder builds a 6-player table from the example sheets');
 
-  // Pull a unit out of a player's supply bag by dragging.
-  const bag = Object.values(built.view.objects).find((o) => o.kind === 'bag' && o.owner === 'red');
-  const bp = await toClient(page, bag.x, bag.y);
-  await touchDrag(bp, { x: bp.x + 60, y: bp.y + 40 });
-  await until(page, (s) => Object.values(s.view.objects).some((o) => o.kind === 'token' && o.owner === 'red'), 'unit taken from bag');
-  console.log('✓ dragging from a supply bag places a unit in the player colour');
+  // The main view shows only the map side of the table.
+  const onMain = await page.evaluate(() => window.__tabletop.renderer.objects().filter((o) => o.board).length);
+  assert.equal(onMain, 0, 'no player-board objects on the main map');
+  console.log('✓ main view shows only the map (player boards are separate)');
+
+  // Units tray: pick a unit, tap the map to place it.
+  await page.getByTestId('units-tab').tap();
+  await page.getByTestId('unit-chip').first().tap();
+  await page.getByTestId('placing-banner').waitFor();
+  const hub = Object.values(built.view.objects).find((o) => o.kind === 'tile' && o.label === 'The Hub');
+  const hp = await toClient(page, hub.x, hub.y);
+  await tap(hp);
+  const placed = await until(page, (s) => Object.values(s.view.objects).some((o) => o.kind === 'token' && o.owner === 'red' && !o.board), 'unit placed on map');
+  await page.getByRole('button', { name: 'Done' }).tap();
+  console.log('✓ units tray: tap a unit, tap the map to place it');
+  await snap(page, 'phone-7-placed');
+
+  // Drag the unit back onto the tray to return it to supply.
+  const unit = Object.values(placed.view.objects).find((o) => o.kind === 'token' && o.owner === 'red' && !o.board);
+  const up = await toClient(page, unit.x, unit.y);
+  const tray = await page.getByTestId('hand').boundingBox();
+  await touchDrag(up, { x: tray.x + tray.width / 2, y: tray.y + tray.height / 2 }, 12);
+  await until(page, (s) => !s.view.objects[unit.id], 'unit returned to supply');
+  console.log('✓ dropping a unit on the tray returns it to supply');
+
+  // Role card: long-press, take it; it moves beside red's home and shows in turn order.
+  const role = Object.values(built.view.objects).find((o) => o.kind === 'card' && o.origin && built.view.cards[o.cardId]?.order === 3);
+  await page.evaluate(([x, y]) => window.__tabletop.renderer.centerOn(x, y), [role.x, role.y]);
+  await page.waitForTimeout(100);
+  const rp = await toClient(page, role.x, role.y);
+  await touch('touchStart', [[rp.x, rp.y]]);
+  await page.waitForTimeout(650);
+  await touch('touchEnd', []);
+  await page.waitForTimeout(450);
+  await page.getByRole('menuitem', { name: /home system/ }).tap();
+  const claimed = await until(page, (s) => s.view.objects[role.id].owner === 'red', 'role card taken');
+  // Red's home is hex q=0, r=-2 (pointy hexes of size 70).
+  const redHome = { x: 70 * Math.sqrt(3) * -1, y: 70 * 1.5 * -2 };
+  const rc = claimed.view.objects[role.id];
+  assert.ok(Math.hypot(rc.x - redHome.x, rc.y - redHome.y) < 200, 'card sits beside the home system');
+  await page.getByTestId('turn-order').getByText(/3 Survey/).waitFor();
+  await page.evaluate(() => window.__tabletop.renderer.fit());
+  await page.waitForTimeout(200);
+  await snap(page, 'phone-8-role');
+  console.log('✓ taking a role card puts it by your home system and shows turn order');
+
+  // Player boards view with tabs for every seat.
+  await page.getByTestId('open-boards').tap();
+  await page.getByTestId('board-view').waitFor();
+  assert.equal(await page.getByTestId('board-view').getByRole('tab').count(), 6);
+  await page.waitForTimeout(500);
+  await snap(page, 'phone-9-board');
+  await page.getByTestId('board-view').getByRole('tab', { name: /Blue/ }).tap();
+  await page.waitForTimeout(300);
+  await page.getByRole('button', { name: 'Back to the map' }).tap();
+  await page.getByTestId('board-view').waitFor({ state: 'detached' });
+  console.log('✓ player boards open full screen with a tab per player');
 } catch (e) {
   failed = true;
   console.error('✗', e);

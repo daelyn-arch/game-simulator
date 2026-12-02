@@ -62,6 +62,11 @@ export function menuFor(ids: string[], view: TableView, onPreview: (id: string) 
       { label: d.faceUp ? 'Turn face down' : 'Turn face up', hint: 'F', run: () => act({ type: 'flip', ids: [d.id] }) },
     );
   }
+  if (single?.kind === 'card' && single.origin && !single.board) {
+    const mySeat = client.me?.seat;
+    if (single.owner !== mySeat) items.push({ label: 'Take (place by my home system)', run: () => act({ type: 'claimCard', id: single.id }) });
+    if (single.owner) items.push({ label: 'Return to the row', run: () => act({ type: 'returnCard', id: single.id }) });
+  }
   if (only === 'card') {
     items.push(
       { label: 'Flip', hint: 'F', run: () => act({ type: 'flip', ids }) },

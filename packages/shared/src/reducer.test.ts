@@ -240,6 +240,39 @@ describe('reducer', () => {
   });
 });
 
+describe('player boards and role cards', () => {
+  it('spawns pieces onto a board or the map and remembers their template', () => {
+    const { state, ctx } = setup();
+    const bag = find(state, 'bag')[0];
+    let s = apply(state, { type: 'spawnFromBag', bagId: bag.id, x: 5, y: 5, board: 'b' }, ctx());
+    const onBoard = find(s, 'token').find((t) => t.board === 'b')!;
+    expect(onBoard.template).toBe('pawn');
+    s = apply(s, { type: 'spawnFromBag', bagId: bag.id, x: 5, y: 5 }, ctx());
+    expect(find(s, 'token').filter((t) => !t.board && t.owner === 'b')).toHaveLength(1);
+    expect(applyAction(s, { type: 'spawnFromBag', bagId: bag.id, x: 0, y: 0, board: 'zz' }, ctx()).ok).toBe(false);
+  });
+
+  it('claims a role card beside the home system and returns it', () => {
+    const { state, ctx } = setup();
+    state.seats[0].home = { q: 0, r: -2 };
+    let s = apply(state, { type: 'draw', deckId: find(state, 'deck')[0].id, n: 2, to: 'table', x: 0, y: 500 }, ctx());
+    const [c1, c2] = find(s, 'card') as CardObj[];
+    s = apply(s, { type: 'claimCard', id: c1.id }, ctx('a'));
+    s = apply(s, { type: 'claimCard', id: c2.id }, ctx('a'));
+    const a1 = s.objects[c1.id] as CardObj;
+    const a2 = s.objects[c2.id] as CardObj;
+    expect(a1.owner).toBe('a');
+    expect(a1.faceUp).toBe(true);
+    // Home is above the centre (q=0,r=-2 -> y=-150), so the card goes further up.
+    expect(a1.y).toBeLessThan(-150);
+    expect(a2.x).not.toBe(a1.x);
+    s = apply(s, { type: 'returnCard', id: c1.id }, ctx('b'));
+    const back = s.objects[c1.id] as CardObj;
+    expect(back.owner).toBeUndefined();
+    expect([back.x, back.y]).toEqual([c1.x, c1.y]);
+  });
+});
+
 describe('redaction', () => {
   it('never leaks deck order, face-down cards or other hands', () => {
     const { state, ctx } = setup();

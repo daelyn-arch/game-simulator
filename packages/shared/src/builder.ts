@@ -20,6 +20,8 @@ export const SHEETS: SheetSpec[] = [
       { key: 'id', required: true, help: 'Short id, e.g. red' },
       { key: 'name', help: 'Shown in the seat list' },
       { key: 'color', required: true, help: 'Hex colour, e.g. #e53935' },
+      { key: 'home_q', help: 'Home system hex column (role cards sit beside it)' },
+      { key: 'home_r', help: 'Home system hex row' },
     ],
   },
   {
@@ -49,7 +51,7 @@ export const SHEETS: SheetSpec[] = [
   {
     name: 'pieces',
     title: 'Pieces',
-    help: 'Units and tokens. "player" pieces get a supply bag in every player area, tinted with the player colour.',
+    help: 'Units and tokens. "player" pieces get a supply bag on every player board, tinted with the player colour.',
     columns: [
       { key: 'id', required: true, help: 'Unique id' },
       { key: 'name', help: 'Full name (tooltip)' },
@@ -64,7 +66,7 @@ export const SHEETS: SheetSpec[] = [
   {
     name: 'counters',
     title: 'Counters',
-    help: 'Numbers with +/− buttons (points, resources…). "player" counters appear in every player area.',
+    help: 'Numbers with +/− buttons (points, resources…). "player" counters appear on every player board.',
     columns: [
       { key: 'id', required: true, help: 'Unique id' },
       { key: 'name', help: 'Label' },
@@ -83,6 +85,7 @@ export const SHEETS: SheetSpec[] = [
       { key: 'count', help: 'Copies (default 1)' },
       { key: 'color', help: 'Card background colour' },
       { key: 'image', help: 'Optional front image path/URL' },
+      { key: 'order', help: 'Turn-order number (role cards; lowest goes first)' },
     ],
   },
   {
@@ -92,7 +95,7 @@ export const SHEETS: SheetSpec[] = [
     columns: [
       { key: 'deck', required: true, help: 'Deck name (as in the Cards sheet)' },
       { key: 'back_color', help: 'Colour of the generated card back' },
-      { key: 'layout', help: 'deck (default) or spread = lay cards out face up in a row' },
+      { key: 'layout', help: 'deck (default), spread = face up in a row, or roles = face-up cards players take to their home system' },
       { key: 'shuffled', help: 'yes (default) / no' },
       { key: 'face_up', help: 'yes / no (default no for decks, yes for spread)' },
     ],
@@ -111,13 +114,13 @@ export const SHEETS: SheetSpec[] = [
 
 /** Example rows in an original setting, so people can see the format. */
 export const EXAMPLES: Record<SheetName, string> = {
-  seats: `id,name,color
-red,Red,#e53935
-blue,Blue,#1e88e5
-green,Green,#43a047
-yellow,Yellow,#fdd835
-purple,Purple,#8e24aa
-black,Black,#546e7a`,
+  seats: `id,name,color,home_q,home_r
+red,Red,#e53935,0,-2
+blue,Blue,#1e88e5,2,-2
+green,Green,#43a047,2,0
+yellow,Yellow,#fdd835,0,2
+purple,Purple,#8e24aa,-2,2
+black,Black,#546e7a,-2,0`,
   tiles: `id,name,color,notes
 hub,The Hub,#c9a227,Ore 3 / Food 3
 home,Home World,#455a64,Ore 3 / Food 2
@@ -132,7 +135,19 @@ gas,1,0,0,
 belt,0,1,0,
 void,-1,1,0,
 gas,-1,0,0,
-twin,0,-1,60,`,
+twin,0,-1,0,
+home,-2,0,0,yes
+void,-2,1,0,
+home,-2,2,0,yes
+belt,-1,-1,0,
+gas,-1,2,0,
+home,0,-2,0,yes
+home,0,2,0,yes
+twin,1,-2,0,
+void,1,1,0,
+home,2,-2,0,yes
+belt,2,-1,0,
+home,2,0,0,yes`,
   pieces: `id,name,code,shape,size,supply,scope,color
 scout,Scout,SC,circle,30,8,player,
 frigate,Frigate,FR,circle,36,8,player,
@@ -144,18 +159,21 @@ damage,Damage marker,!,square,22,,shared,#d32f2f`,
 points,Points,0,player
 credits,Credits,2,player
 round,Round,1,shared`,
-  decks: `deck,name,text,count,color
+  decks: `deck,name,text,count,color,order
 Events,Supply Drop,Gain 2 credits.,3,#37474f
 Events,Ion Storm,No movement through hazards this round.,2,#4a148c
 Events,Quiet Sector,Nothing happens.,2,#263238
-Orders,Rally,Move up to 3 ships to one system.,1,#1b5e20
-Orders,Trade,Swap 1 credit with any player.,1,#0d47a1
-Orders,Survey,Look at the top 3 Events.,1,#e65100
+Orders,1 Rally,Move up to 3 ships to one system.,1,#1b5e20,1
+Orders,2 Trade,Swap 1 credit with any player.,1,#0d47a1,2
+Orders,3 Survey,Look at the top 3 Events.,1,#e65100,3
+Orders,4 Muster,Place 2 scouts at home.,1,#4e342e,4
+Orders,5 Research,Gain 3 credits.,1,#006064,5
+Orders,6 Claim,Take control of one system you occupy.,1,#880e4f,6
 Goals,Hold the Hub,Control The Hub. 1 point.,1,#5d4037
 Goals,Wide Net,Control 4 systems. 1 point.,1,#5d4037`,
   deck_options: `deck,back_color,layout,shuffled,face_up
 Events,#1a237e,deck,yes,
-Orders,#1b5e20,spread,no,yes
+Orders,#1b5e20,roles,no,yes
 Goals,#3e2723,deck,yes,`,
   dice: `faces,count,color
 10,8,#eeeeee
@@ -369,9 +387,14 @@ export function buildBox(name: string, sheets: Partial<Record<SheetName, string>
   uniq(pieceRows, 'piece');
   uniq(counterRows, 'counter');
 
-  const seats = seatRows.length
-    ? seatRows.map((r) => ({ id: r.id, name: r.name || r.id, color: colorOf(r, 'color', '#888888') }))
-    : DEFAULT_SEATS;
+  const seats: Manifest['seats'] = seatRows.length
+    ? seatRows.map((r) => {
+        const seat: Manifest['seats'][number] = { id: r.id, name: r.name || r.id, color: colorOf(r, 'color', '#888888') };
+        if (r.home_q !== undefined && r.home_q !== '' && r.home_r !== undefined && r.home_r !== '')
+          seat.home = { q: num(r, 'home_q', 0), r: num(r, 'home_r', 0) };
+        return seat;
+      })
+    : DEFAULT_SEATS.map((s) => ({ ...s }));
 
   const files: Record<string, string> = {};
   const templates: Manifest['templates'] = {};
@@ -465,20 +488,44 @@ export function buildBox(name: string, sheets: Partial<Record<SheetName, string>
       ...(r.image ? { front: r.image } : {}),
       color: colorOf(r, 'color', '#37474f'),
       count: num(r, 'count', 1, 1),
+      ...(r.order ? { order: num(r, 'order', 0) } : {}),
     });
   }
   for (const r of deckOptRows) if (!decks[slug(r.deck)]) warnings.push(`${r.__line}: no cards for deck "${r.deck}"`);
 
   // ---------- layout ----------
-  // Map in the middle; common decks above it, shared supplies below it;
-  // player areas in two columns of three on the left and right.
-  const mapHalfW = (mapRadius + 0.5) * HEX * Math.sqrt(3) + 40;
+  // The map is the only thing on the main table: decks sit above it, role
+  // cards and shared supplies below it. Each player's units and counters go
+  // on their own player board (a separate view).
   const mapHalfH = (mapRadius * 1.5 + 1) * HEX + 40;
 
-  // Common area: decks in a row above the map.
+  // Seats without a home system get one on the outer ring of the map.
+  if (mapRadius > 0) {
+    const R = mapRadius;
+    const corners = [[0, -R], [R, -R], [R, 0], [0, R], [-R, R], [-R, 0]];
+    seats.forEach((seat, i) => {
+      if (!seat.home) {
+        const [q, r] = corners[Math.floor((i * 6) / seats.length) % 6];
+        seat.home = { q, r };
+      }
+    });
+  }
+
+  const roleDecks: string[] = [];
   const spreadDecks: string[] = [];
   const stackDecks: string[] = [];
-  for (const k of deckOrder) (deckOpts.get(decks[k].name)?.layout === 'spread' ? spreadDecks : stackDecks).push(k);
+  for (const k of deckOrder) {
+    const layout = (deckOpts.get(decks[k].name)?.layout || 'deck').toLowerCase();
+    if (layout === 'roles') {
+      roleDecks.push(k);
+      decks[k].w = 80;
+      decks[k].h = 112;
+    } else if (layout === 'spread') spreadDecks.push(k);
+    else stackDecks.push(k);
+    if (!['deck', 'spread', 'roles'].includes(layout)) warnings.push(`Deck options: layout "${layout}" for ${decks[k].name} isn't deck/spread/roles — using deck`);
+  }
+
+  // Decks in a row above the map, spread decks above those.
   const deckRowY = -mapHalfH - 130;
   stackDecks.forEach((k, i) => {
     const opt = deckOpts.get(decks[k].name);
@@ -491,27 +538,27 @@ export function buildBox(name: string, sheets: Partial<Record<SheetName, string>
       faceUp: yes(opt?.face_up, false),
     });
   });
-  // Spread decks: rows of face-up cards further above.
-  let spreadY = deckRowY - 240;
+  let spreadY = deckRowY - (stackDecks.length ? 240 : 0);
   for (const k of spreadDecks) {
     const opt = deckOpts.get(decks[k].name);
     const n = decks[k].cards.reduce((a, c) => a + (c.count ?? 1), 0);
     const perRow = Math.min(8, n);
-    setup.push({
-      type: 'deck',
-      deck: k,
-      x: -((perRow - 1) * 112) / 2,
-      y: spreadY,
-      spread: true,
-      perRow,
-      shuffled: yes(opt?.shuffled, false),
-      faceUp: yes(opt?.face_up, true),
-    });
+    setup.push({ type: 'deck', deck: k, x: -((perRow - 1) * 112) / 2, y: spreadY, spread: true, perRow, shuffled: yes(opt?.shuffled, false), faceUp: yes(opt?.face_up, true) });
     spreadY -= Math.ceil(n / perRow) * 152 + 60;
   }
 
-  // Shared supplies, counters and dice below the map.
-  const belowY = mapHalfH + 110;
+  // Role cards in a row below the map, ready to be taken.
+  let belowY = mapHalfH + 80;
+  for (const k of roleDecks) {
+    const opt = deckOpts.get(decks[k].name);
+    const n = decks[k].cards.reduce((a, c) => a + (c.count ?? 1), 0);
+    const perRow = Math.min(10, n);
+    setup.push({ type: 'deck', deck: k, x: -((perRow - 1) * 92) / 2, y: belowY + 56, spread: true, roles: true, perRow, shuffled: yes(opt?.shuffled, false), faceUp: yes(opt?.face_up, true) });
+    belowY += Math.ceil(n / perRow) * 124 + 40;
+  }
+
+  // Shared supplies, counters and dice below that.
+  belowY += 60;
   const sharedItems: ((x: number) => void)[] = [];
   for (const r of sharedPieces)
     sharedItems.push((x) =>
@@ -526,53 +573,46 @@ export function buildBox(name: string, sheets: Partial<Record<SheetName, string>
     for (let n = 0; n < num(r, 'count', 1, 1); n++) dieTemplates.push(id);
   });
   sharedItems.forEach((place, i) => place((i - (sharedItems.length - 1) / 2) * 150));
-  dieTemplates.forEach((t, i) =>
-    setup.push({ type: 'piece', template: t, x: (i % 10 - 4.5) * 52, y: belowY + 110 + Math.floor(i / 10) * 52 }),
-  );
+  const diceY = belowY + (sharedItems.length ? 110 : 0);
+  dieTemplates.forEach((t, i) => setup.push({ type: 'piece', template: t, x: ((i % 10) - 4.5) * 52, y: diceY + Math.floor(i / 10) * 52 }));
 
-  // Player areas.
+  // Player boards: same layout for every seat, in board coordinates.
   const cols = 5;
-  const bagStep = 84;
+  const bagStep = 100;
   const bagRows = Math.ceil(playerPieces.length / cols);
   const counterRowsN = Math.ceil(playerCounters.length / 3);
-  const areaW = Math.max(cols * bagStep, 3 * 145) + 40;
-  const areaH = 50 + bagRows * 105 + counterRowsN * 75 + 30;
-  const colX = mapHalfW + 80 + areaW / 2;
-  const n = seats.length;
-  const perSide = Math.ceil(n / 2);
-  seats.forEach((seat, i) => {
-    const side = i < perSide ? -1 : 1;
-    const idx = i < perSide ? i : i - perSide;
-    const countOnSide = i < perSide ? perSide : n - perSide;
-    const x = side * colX;
-    const y = (idx - (countOnSide - 1) / 2) * (areaH + 40);
-    const left = x - areaW / 2 + 20;
-    const top = y - areaH / 2;
-    setup.push({ type: 'zone', x, y, w: areaW, h: areaH, owner: seat.id, label: `${seat.name}` });
+  const boardW = Math.max(cols * bagStep, 3 * 150) + 60;
+  const boardH = 60 + bagRows * 120 + counterRowsN * 80 + 40;
+  const left = -boardW / 2 + 30;
+  const top = -boardH / 2;
+  for (const seat of seats) {
+    setup.push({ type: 'zone', board: seat.id, x: 0, y: 0, w: boardW, h: boardH, owner: seat.id, label: `${seat.name} — supply` });
     playerPieces.forEach((r, j) => {
       setup.push({
         type: 'bag',
+        board: seat.id,
         template: `piece.${r.id}`,
-        x: left + (j % cols) * bagStep + bagStep / 2 - 10,
-        y: top + 75 + Math.floor(j / cols) * 105,
+        x: left + (j % cols) * bagStep + bagStep / 2,
+        y: top + 85 + Math.floor(j / cols) * 120,
         owner: seat.id,
         label: r.name || r.id,
         remaining: r.supply ? num(r, 'supply', 0, 0) : null,
-        size: 56,
+        size: 60,
         color: seat.color,
       });
     });
     playerCounters.forEach((r, j) => {
       setup.push({
         type: 'piece',
+        board: seat.id,
         template: `counter.${r.id}`,
-        x: left + (j % 3) * 145 + 65,
-        y: top + 50 + bagRows * 105 + Math.floor(j / 3) * 75 + 20,
+        x: left + (j % 3) * 150 + 70,
+        y: top + 60 + bagRows * 120 + Math.floor(j / 3) * 80 + 20,
         owner: seat.id,
-        label: `${r.name || r.id}`,
+        label: r.name || r.id,
       });
     });
-  });
+  }
 
   if (errors.length) return { ok: false, errors };
 

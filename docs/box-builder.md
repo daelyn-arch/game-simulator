@@ -1,6 +1,13 @@
 # Box Builder
 
-The Box Builder turns a spreadsheet of your game's contents into a playable table, and generates placeholder art for you. It defaults to **6 seats**: the hex map sits in the middle, the player areas are in two columns of three, the decks are above the map, and shared supplies and dice are below it.
+The Box Builder turns a spreadsheet of your game's contents into a playable table, and generates placeholder art for you. It defaults to **6 seats**.
+
+## How the table is laid out
+
+- **Main view: the map.** It has the decks above it and the role cards in a row below it, followed by the shared supplies and dice.
+- **Player boards.** Each player's supply bags and counters live on their own board. Open the boards with the **Player boards** button; there's a tab for each player, and yours opens first.
+- **Units tray.** The bottom tray has a **Units** tab with your supply. Tap a unit, then tap the map to place one at a time. The banner shows how many are left, and **Done** ends placing. Drag a piece back onto the tray to return it to its bag.
+- **Role cards.** Long-press a card in the role row, or right-click it on desktop, and choose **Take**. The card moves next to your home system. The strip at the top of the map lists the players in turn order, lowest card number first, with the cards they hold. Tap an entry to jump to that player's cards. Use **Return to the row** to give a card back.
 
 Open it from the side panel (☰ on a phone): **Box Builder…**
 
@@ -22,13 +29,13 @@ Columns marked * are required. Colours are hex codes such as `#3366ff`.
 
 | Sheet | Columns | Notes |
 |---|---|---|
-| **Seats** | id*, name, color* | Leave empty for 6 default seats. |
+| **Seats** | id*, name, color*, home_q, home_r | Leave empty for 6 default seats. `home_q`/`home_r` set the hex of the seat's home system, and taken role cards sit beside it. Seats without a home are spread around the outer ring of the map. |
 | **Tiles** | id*, name, color, notes, image | One row per kind of tile. The placeholder hex shows the name, with notes as small text underneath (planets, values, special rules…). |
 | **Map** | tile*, q*, r*, rotation, locked | Where tiles start, in axial hex coordinates (`0,0` is the centre; see below). The same tile can be used more than once. If you leave it empty, every tile is laid out in a spiral. |
-| **Pieces** | id*, name, code, shape, size, supply, scope, color | Units and tokens. `scope`: `player` (default) or `shared`. Each `player` piece gets a supply bag in every player area, and its pieces come out in that player's colour. `code` is the short text printed on the piece (for example `CR`). `supply` is how many each bag holds; leave it blank for unlimited. |
-| **Counters** | id*, name, start, scope | Numbers with −/+ buttons. `player` counters (the default) appear in every player area. |
-| **Cards** | deck*, name*, text, count, color, image | One row per card. Rows with the same deck name make one deck. `count` makes copies. |
-| **Deck options** | deck*, back_color, layout, shuffled, face_up | Set `layout` to `spread` to lay a deck's cards out face up in a row instead of a stack. Use it for things like role cards or public objectives that players pick up and pass around. |
+| **Pieces** | id*, name, code, shape, size, supply, scope, color | Units and tokens. `scope`: `player` (default) or `shared`. Each `player` piece gets a supply bag on every player board, and its pieces come out in that player's colour. `code` is the short text printed on the piece (for example `CR`). `supply` is how many each bag holds; leave it blank for unlimited. |
+| **Counters** | id*, name, start, scope | Numbers with −/+ buttons. `player` counters (the default) appear on every player board. |
+| **Cards** | deck*, name*, text, count, color, image, order | One row per card. Rows with the same deck name make one deck. `count` makes copies. `order` is the turn-order number for role cards. |
+| **Deck options** | deck*, back_color, layout, shuffled, face_up | `layout` can be:<br>• `deck` (default): a stack.<br>• `spread`: cards laid out face up in a row, e.g. public objectives.<br>• `roles`: a face-up row below the map whose cards players take to their home system. These drive the turn-order strip. |
 | **Dice** | faces*, count, color | Placed below the map. |
 
 ### Hex coordinates

@@ -29,7 +29,7 @@ export function Minimap({ renderer, view, tick }: { renderer: TableRenderer; vie
     const oy = (H - (b.maxY - b.minY + pad * 2) * s) / 2 - minY * s;
     mapping.current = { s, ox, oy };
 
-    const objs = Object.values(view.objects).sort((a, b) => a.z - b.z);
+    const objs = Object.values(view.objects).filter((o) => renderer.visible(o)).sort((a, b) => a.z - b.z);
     for (const o of objs) {
       const { hw, hh } = extents(o);
       const color =
@@ -57,7 +57,7 @@ export function Minimap({ renderer, view, tick }: { renderer: TableRenderer; vie
     renderer.centerOn((e.clientX - r.left - m.ox) / m.s, (e.clientY - r.top - m.oy) / m.s);
   };
 
-  if (Object.keys(view.objects).length === 0) return null;
+  if (!Object.values(view.objects).some((o) => renderer.visible(o))) return null;
   return (
     <canvas
       ref={ref}

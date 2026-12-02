@@ -2,6 +2,7 @@ import { forwardRef, useState } from 'react';
 import type { TableView } from '@tabletop/shared';
 import { client, useClient } from '../net/store';
 import { CardFace } from './CardFace';
+import { UnitsTray } from './UnitsTray';
 import { ContextMenu } from './ContextMenu';
 import type { MenuItem } from './commands';
 
@@ -10,12 +11,17 @@ interface Props {
   onPreviewCard: (cardId: string) => void;
   /** World position at the centre of the current view. */
   viewCenter: () => { x: number; y: number };
+  placing: string | null;
+  onPickUnit: (bagId: string | null) => void;
 }
 
-export const HandTray = forwardRef<HTMLDivElement, Props>(function HandTray({ view, onPreviewCard, viewCenter }, ref) {
+export const HandTray = forwardRef<HTMLDivElement, Props>(function HandTray({ view, onPreviewCard, viewCenter, placing, onPickUnit }, ref) {
   const seat = useClient((s) => s.players.find((p) => p.id === s.playerId)?.seat ?? null);
   const covered = useClient((s) => s.handCovered);
   const seatName = view.seats.find((x) => x.id === seat)?.name;
+  const hasSupply = !!seat && Object.values(view.objects).some((o) => o.kind === 'bag' && o.board === seat);
+  const [tab, setTab] = useState<'hand' | 'units'>('hand');
+  const showUnits = tab === 'units' && hasSupply;
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const color = client.seatColor(seat);
   const cardWidth = window.matchMedia('(max-width: 800px)').matches ? 62 : 90;
@@ -37,7 +43,17 @@ export const HandTray = forwardRef<HTMLDivElement, Props>(function HandTray({ vi
   return (
     <div ref={ref} className="hand-tray" data-testid="hand" style={{ borderColor: color }}>
       <div className="hand-label">
-        {seat ? (
+        {hasSupply ? (
+          <div className="tray-tabs" role="tablist">
+            <button role="tab" aria-selected={!showUnits} className={!showUnits ? 'active' : ''} onClick={() => setTab('hand')}>
+              Hand <span className="muted">· {view.hand.length}</span>
+            </button>
+            <button role="tab" data-testid="units-tab" aria-selected={showUnits} className={showUnits ? 'active' : ''} onClick={() => setTab('units')}>
+              Units
+            </button>
+            <span className="muted small tray-hint">Drop pieces here to return them</span>
+          </div>
+        ) : seat ? (
           <>
             Your hand <span className="muted">· {view.hand.length}</span>
           </>
@@ -45,7 +61,11 @@ export const HandTray = forwardRef<HTMLDivElement, Props>(function HandTray({ vi
           <span className="muted">Take a seat to hold cards</span>
         )}
       </div>
-      {covered ? (
+      {showUnits ? (
+        <div className="hand-cards units">
+          <UnitsTray view={view} seat={seat} placing={placing} onPick={onPickUnit} />
+        </div>
+      ) : covered ? (
         <button className="hand-cover" data-testid="reveal-hand" onClick={() => client.revealHand()}>
           Hand hidden — pass the device to {seatName}, then tap to show their {view.hand.length} card{view.hand.length === 1 ? '' : 's'}
         </button>

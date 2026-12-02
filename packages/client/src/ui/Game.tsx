@@ -9,6 +9,8 @@ import { Tooltip } from './Tooltip';
 import { Minimap } from './Minimap';
 import { PeekModal, PreviewModal } from './Modals';
 import { ActionBar } from './ActionBar';
+import { BoardView } from './BoardView';
+import { TurnOrder } from './TurnOrder';
 
 export function Game() {
   const view = useClient((s) => s.view)!;
@@ -22,6 +24,11 @@ export function Game() {
   const [cameraTick, setCameraTick] = useState(0);
   const [selection, setSelection] = useState<string[]>([]);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [boardsOpen, setBoardsOpen] = useState(false);
+  /** Supply bag being placed from the units tray (tap the map to drop one). */
+  const [placing, setPlacing] = useState<string | null>(null);
+  const hasBoards = Object.values(view.objects).some((o) => o.board);
+  const placingBag = placing ? view.objects[placing] : undefined;
   const boxName = view.boxName;
 
   // Create the canvas renderer once.
@@ -65,6 +72,16 @@ export function Game() {
     rendererRef.current?.refitOnNextUpdate();
     if (rendererRef.current && client.state.view) rendererRef.current.update(client.state.view);
   }, [boxName]);
+
+  // Placing mode: each tap on the map drops one piece from the chosen bag.
+  useEffect(() => {
+    const r = rendererRef.current;
+    if (!r) return;
+    r.placing = placing ? (x, y) => client.act({ type: 'spawnFromBag', bagId: placing, x, y }) : null;
+  }, [placing, renderer]);
+  useEffect(() => {
+    if (placing && (!placingBag || (placingBag.kind === 'bag' && placingBag.remaining !== null && placingBag.remaining <= 0))) setPlacing(null);
+  }, [placing, placingBag]);
 
   const targets = useCallback(() => {
     const r = rendererRef.current;
@@ -141,9 +158,24 @@ export function Game() {
           <button title="Zoom out" onClick={() => rendererRef.current?.zoomBy(0.8)}>−</button>
           <button title="Fit everything (0)" onClick={() => rendererRef.current?.fit()}>⤢</button>
         </div>
-        <button className="menu-toggle" aria-label="Open panel" onClick={() => setPanelOpen(true)}>
-          ☰
-        </button>
+        <div className="top-left">
+          <button className="menu-toggle" aria-label="Open panel" onClick={() => setPanelOpen(true)}>
+            ☰
+          </button>
+          {hasBoards ? (
+            <button className="boards-button" data-testid="open-boards" onClick={() => setBoardsOpen(true)}>
+              Player boards
+            </button>
+          ) : null}
+        </div>
+        <TurnOrder view={view} onFocus={(x, y) => rendererRef.current?.centerOn(x, y)} />
+        {placingBag?.kind === 'bag' ? (
+          <div className="placing-banner" data-testid="placing-banner">
+            Tap the map to place <b>{placingBag.label ?? 'a piece'}</b>
+            {placingBag.remaining !== null ? <span className="muted"> · {placingBag.remaining} left</span> : null}
+            <button onClick={() => setPlacing(null)}>Done</button>
+          </div>
+        ) : null}
         {selection.length > 1 ? <div className="selection-pill">{selection.length} selected</div> : null}
         {!menu ? (
           <ActionBar
@@ -153,7 +185,7 @@ export function Game() {
             onMore={(items, x, y) => setMenu({ x, y, items })}
           />
         ) : null}
-        {Object.keys(view.objects).length === 0 ? (
+        {!Object.values(view.objects).some((o) => !o.board) ? (
           <div className="empty-table">
             <p>The table is empty.</p>
             <p className="muted">
@@ -165,6 +197,8 @@ export function Game() {
           ref={handRef}
           view={view}
           onPreviewCard={(id) => setPreview(`hand:${id}`)}
+          placing={placing}
+          onPickUnit={setPlacing}
           viewCenter={() => {
             const r = rendererRef.current;
             if (!r) return { x: 0, y: 0 };
@@ -178,6 +212,7 @@ export function Game() {
       {menu ? <ContextMenu {...menu} onClose={() => setMenu(null)} /> : null}
       {preview ? <PreviewModal view={view} target={preview} onClose={() => setPreview(null)} /> : null}
       <PeekModal />
+      {boardsOpen ? <BoardView view={view} onClose={() => setBoardsOpen(false)} /> : null}
     </div>
   );
 }

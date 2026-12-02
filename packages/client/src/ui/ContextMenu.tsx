@@ -4,6 +4,8 @@ import type { MenuItem } from './commands';
 export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; items: MenuItem[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x, y });
+  // A long-press opens the menu under the finger; ignore the tap that lifting it produces.
+  const openedAt = useRef(performance.now());
 
   // Keep the menu on screen.
   useLayoutEffect(() => {
@@ -38,6 +40,7 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
           role="menuitem"
           className={it.danger ? 'danger' : undefined}
           onClick={() => {
+            if (performance.now() - openedAt.current < 400) return;
             onClose();
             it.run();
           }}

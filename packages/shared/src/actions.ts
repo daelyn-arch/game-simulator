@@ -16,7 +16,11 @@ export type Action =
   | { type: 'toDeck'; ids: string[]; deckId: string; position: 'top' | 'bottom' }
   | { type: 'handToDeck'; cardId: string; deckId: string; position: 'top' | 'bottom' }
   | { type: 'makeDeck'; ids: string[] }
-  | { type: 'spawnFromBag'; bagId: string; x: number; y: number }
+  | { type: 'spawnFromBag'; bagId: string; x: number; y: number; /** Player board to place on; omit for the map. */ board?: string | null }
+  /** Take a role card: it moves beside your home system and becomes yours. */
+  | { type: 'claimCard'; id: string }
+  /** Put a claimed role card back where it came from. */
+  | { type: 'returnCard'; id: string }
   | { type: 'toBag'; ids: string[]; bagId: string }
   | { type: 'delete'; ids: string[] }
   | { type: 'counterSet'; id: string; value: number }

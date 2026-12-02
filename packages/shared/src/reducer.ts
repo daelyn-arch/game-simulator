@@ -1,5 +1,5 @@
 import type { Action } from './actions';
-import { snapToGrid } from './geometry';
+import { hexToPixel, snapToGrid } from './geometry';
 import type {
   BagObj,
   CardObj,
@@ -309,9 +309,42 @@ function run(state: TableState, a: Action, ctx: ActionContext): string | null {
       if (!tpl) fail(`Unknown template ${bag.template}`);
       const o = instantiate(tpl, ctx.newId(), a.x, a.y, state.nextZ++);
       if (bag.owner) o.owner = bag.owner;
+      o.template = bag.template;
+      if (a.board) {
+        if (!state.seats.some((s) => s.id === a.board)) fail('Unknown board');
+        o.board = a.board;
+      }
       state.objects[o.id] = o;
       if (bag.remaining !== null) bag.remaining--;
       return `${who} took ${describe(state, o)} from ${describe(state, bag)}`;
+    }
+    case 'claimCard': {
+      const seat = requireSeat(ctx);
+      const c = ofKind(state, a.id, 'card');
+      if (c.board) fail('Only cards on the map can be taken');
+      if (!c.origin) c.origin = { x: c.x, y: c.y };
+      const taken = Object.values(state.objects).filter(
+        (o) => o.kind === 'card' && o.owner === seat && o.origin && o.id !== c.id && !o.board,
+      ).length;
+      const slot = roleSlot(state, seat, taken, c.h);
+      c.x = slot.x;
+      c.y = slot.y;
+      c.rotation = 0;
+      c.owner = seat;
+      c.faceUp = true;
+      bringToTop(state, c);
+      return `${who} took ${describe(state, c)}`;
+    }
+    case 'returnCard': {
+      const c = ofKind(state, a.id, 'card');
+      if (!c.origin) fail('This card has nowhere to return to');
+      c.x = c.origin.x;
+      c.y = c.origin.y;
+      c.rotation = 0;
+      c.faceUp = true;
+      delete c.owner;
+      bringToTop(state, c);
+      return `${who} returned ${describe(state, c)}`;
     }
     case 'toBag': {
       const bag = ofKind(state, a.bagId, 'bag');
@@ -361,6 +394,36 @@ function run(state: TableState, a: Action, ctx: ActionContext): string | null {
       fail(`Unknown action ${(never as { type: string }).type}`);
     }
   }
+}
+
+/**
+ * Where a seat's n-th claimed role card goes: just outside its home system,
+ * on the side facing away from the map centre.
+ */
+export function roleSlot(state: TableState, seatId: string, index: number, cardH = 98): { x: number; y: number } {
+  const seatIdx = Math.max(0, state.seats.findIndex((s) => s.id === seatId));
+  const seat = state.seats[seatIdx];
+  const size = state.grid?.size ?? 70;
+  let hx: number;
+  let hy: number;
+  if (seat?.home && state.grid) ({ x: hx, y: hy } = hexToPixel(state.grid, seat.home));
+  else {
+    // No home system given: spread seats evenly around the map.
+    const angle = -Math.PI / 2 + (seatIdx / Math.max(1, state.seats.length)) * Math.PI * 2;
+    hx = Math.cos(angle) * size * 5;
+    hy = Math.sin(angle) * size * 5;
+  }
+  const ox = state.grid?.originX ?? 0;
+  const oy = state.grid?.originY ?? 0;
+  let dx = hx - ox;
+  let dy = hy - oy;
+  const len = Math.hypot(dx, dy);
+  if (len < 1) [dx, dy] = [0, -1];
+  else [dx, dy] = [dx / len, dy / len];
+  const dist = size + cardH * 0.6;
+  // Additional cards fan out sideways.
+  const side = (index % 2 === 0 ? 1 : -1) * Math.ceil(index / 2) * (cardH * 0.55);
+  return { x: Math.round(hx + dx * dist - dy * side), y: Math.round(hy + dy * dist + dx * side) };
 }
 
 export function instantiate(

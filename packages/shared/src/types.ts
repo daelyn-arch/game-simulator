@@ -15,6 +15,13 @@ export interface BaseObj {
   owner?: string;
   locked: boolean;
   label?: string;
+  /**
+   * Seat id whose player board this object lives on. Objects without a board
+   * are on the main map. Board objects use the board's own coordinates.
+   */
+  board?: string;
+  /** Template the object was made from (lets pieces find their supply bag). */
+  template?: string;
 }
 
 export interface TileObj extends BaseObj {
@@ -45,6 +52,8 @@ export interface CardObj extends BaseObj {
   back: string;
   w: number;
   h: number;
+  /** Where the card returns to when released (role cards). */
+  origin?: { x: number; y: number };
 }
 
 export interface DeckObj extends BaseObj {
@@ -109,6 +118,8 @@ export interface CardDef {
   back: string;
   /** Background colour used when there is no front image. */
   color?: string;
+  /** Number used for turn order (lowest goes first). */
+  order?: number;
 }
 
 /** A spawnable object description (from a box manifest). */
@@ -122,6 +133,8 @@ export interface Seat {
   id: string;
   name: string;
   color: string;
+  /** Hex of this seat's home system; claimed role cards sit beside it. */
+  home?: { q: number; r: number };
 }
 
 export interface GridSpec {

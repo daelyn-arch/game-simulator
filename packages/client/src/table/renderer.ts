@@ -65,7 +65,26 @@ export class TableRenderer {
   private pinch: { dist: number; scale: number; world: { x: number; y: number } } | null = null;
   private longPress: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(private cb: RendererCallbacks) {}
+  /** Pending "tap the table to place" action (e.g. placing a unit from the tray). */
+  placing: ((x: number, y: number) => void) | null = null;
+
+  /**
+   * @param board Seat id of the player board this renderer shows, or null for the main map.
+   */
+  constructor(
+    private cb: RendererCallbacks,
+    readonly board: string | null = null,
+  ) {}
+
+  /** Whether an object belongs on this renderer's surface (map or a player board). */
+  visible(o: ObjectView): boolean {
+    return (o.board ?? null) === this.board;
+  }
+
+  /** Objects shown on this surface. */
+  objects(): ObjectView[] {
+    return Object.values(this.view?.objects ?? {}).filter((o) => this.visible(o));
+  }
 
   async init(host: HTMLElement) {
     await this.app.init({
@@ -153,7 +172,7 @@ export class TableRenderer {
   bounds() {
     if (!this.view) return null;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const o of Object.values(this.view.objects)) {
+    for (const o of this.objects()) {
       const { hw, hh } = extents(o);
       minX = Math.min(minX, o.x - hw);
       minY = Math.min(minY, o.y - hh);
@@ -227,6 +246,7 @@ export class TableRenderer {
     };
     const dragging = this.drag?.kind === 'objects' && this.drag.moved ? this.drag.origins : undefined;
     for (const [id, o] of Object.entries(view.objects)) {
+      if (!this.visible(o)) continue;
       const key = this.keyFor(o, view);
       let entry = this.nodes.get(id);
       if (!entry) {
@@ -260,14 +280,14 @@ export class TableRenderer {
       entry.node.angle = o.rotation;
     }
     for (const [id, entry] of this.nodes) {
-      if (!view.objects[id]) {
+      if (!view.objects[id] || !this.visible(view.objects[id])) {
         entry.node.destroy({ children: true });
         this.nodes.delete(id);
         this.selection.delete(id);
       }
     }
     this.drawSelection();
-    if (!this.fitted && Object.keys(view.objects).length) {
+    if (!this.fitted && this.objects().length) {
       this.fitted = true;
       this.fit();
     }
@@ -290,7 +310,8 @@ export class TableRenderer {
 
   private gridKey = '';
   private drawGrid() {
-    const grid = this.view?.grid;
+    // Player boards are free-form surfaces: no hex grid behind them.
+    const grid = this.board === null ? this.view?.grid : null;
     const key = JSON.stringify(grid);
     if (key === this.gridKey) return;
     this.gridKey = key;
@@ -406,6 +427,11 @@ export class TableRenderer {
       this.startBackgroundDrag(e);
       return;
     }
+    if (this.placing) {
+      // While placing, taps anywhere (including on tiles) drop the piece there.
+      this.startBackgroundDrag(e);
+      return;
+    }
 
     // Touch: long-press opens the options menu (there is no right-click).
     if (e.pointerType === 'touch') {
@@ -456,6 +482,20 @@ export class TableRenderer {
     this.drag = { kind: 'objects', origins, startClient: { x: e.clientX, y: e.clientY }, startWorld: world, moved: false, pointerId: e.pointerId };
   }
 
+  /** Send pieces back to the matching supply bag (same template and owner). Returns false if none matched. */
+  private returnToSupply(objs: ObjectView[]): boolean {
+    if (!this.view) return false;
+    const bags = Object.values(this.view.objects).filter((o) => o.kind === 'bag');
+    const byBag = new Map<string, string[]>();
+    for (const o of objs) {
+      const bag = bags.find((b) => b.kind === 'bag' && b.template === o.template && (b.owner ?? null) === (o.owner ?? null));
+      if (!bag) return false;
+      byBag.set(bag.id, [...(byBag.get(bag.id) ?? []), o.id]);
+    }
+    for (const [bagId, ids] of byBag) this.cb.act({ type: 'toBag', ids, bagId });
+    return byBag.size > 0;
+  }
+
   private onDoubleClick(id: string) {
     const o = this.view?.objects[id];
     if (!o) return;
@@ -472,7 +512,7 @@ export class TableRenderer {
         break;
       }
       case 'bag':
-        this.cb.act({ type: 'spawnFromBag', bagId: id, x: o.x + o.size, y: o.y });
+        this.cb.act({ type: 'spawnFromBag', bagId: id, x: o.x + o.size, y: o.y, board: this.board });
         break;
       case 'tile':
         if (!o.locked) this.cb.act({ type: 'rotate', ids: [id], delta: 60 });
@@ -596,7 +636,7 @@ export class TableRenderer {
   private objectAt(wx: number, wy: number, kinds: ObjectView['kind'][], exclude: Set<string>): ObjectView | null {
     if (!this.view) return null;
     let best: ObjectView | null = null;
-    for (const o of Object.values(this.view.objects)) {
+    for (const o of this.objects()) {
       if (!kinds.includes(o.kind) || exclude.has(o.id)) continue;
       const { hw, hh } = extents(o);
       if (Math.abs(wx - o.x) <= hw && Math.abs(wy - o.y) <= hh && (!best || o.z > best.z)) best = o;
@@ -620,13 +660,14 @@ export class TableRenderer {
     const world = this.clientToWorld(e.clientX, e.clientY);
 
     if (d.kind === 'pan') {
-      if (!d.moved) this.setSelection([]);
+      if (!d.moved && this.placing) this.placing(Math.round(world.x), Math.round(world.y));
+      else if (!d.moved) this.setSelection([]);
       return;
     }
     if (d.kind === 'marquee') {
       const x0 = Math.min(d.startWorld.x, world.x), x1 = Math.max(d.startWorld.x, world.x);
       const y0 = Math.min(d.startWorld.y, world.y), y1 = Math.max(d.startWorld.y, world.y);
-      const hits = Object.values(this.view?.objects ?? {})
+      const hits = this.objects()
         .filter((o) => !o.locked && o.x >= x0 && o.x <= x1 && o.y >= y0 && o.y <= y1)
         .map((o) => o.id);
       this.setSelection(new Set([...this.selection, ...hits]));
@@ -634,7 +675,7 @@ export class TableRenderer {
     }
     if (d.kind === 'bag') {
       if (d.moved && !this.cb.isOverHand(e.clientX, e.clientY))
-        this.cb.act({ type: 'spawnFromBag', bagId: d.bagId!, x: world.x, y: world.y });
+        this.cb.act({ type: 'spawnFromBag', bagId: d.bagId!, x: world.x, y: world.y, board: this.board });
       return;
     }
 
@@ -652,6 +693,13 @@ export class TableRenderer {
     }
     const allCards = objs.every((o) => o.kind === 'card');
 
+    if (!allCards && this.cb.isOverHand(e.clientX, e.clientY)) {
+      // Pieces dropped on the tray go back to their owner's supply bag.
+      const returned = this.returnToSupply(objs);
+      if (returned) return;
+      restore();
+      return;
+    }
     if (allCards && this.cb.isOverHand(e.clientX, e.clientY)) {
       this.cb.act({ type: 'toHand', ids });
       return;
